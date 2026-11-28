@@ -3006,26 +3006,54 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
         return;
       }
       let cancelled = false;
-      const name = String(app.trackName).trim().toLowerCase();
-      fetch(BLOGGER_POSTS_URL)
-        .then(r => r.json())
-        .then(data => {
-          if (cancelled) return;
-          const items = data.items || [];
-          const match = items.find(p => {
-            const title = String(p.title || "").trim().toLowerCase();
-            return title === name || title.includes(name) || name.includes(title);
-          });
-          if (match && match.content) {
-            const info = extractVideoInfo(match.content);
+      const rawName = String(app.trackName).trim();
+      const name = rawName.toLowerCase();
+      // Use Blogger search API for better matching
+      const searchUrl = "https://www.googleapis.com/blogger/v3/blogs/4628461165286710836/posts/search?q=" + encodeURIComponent(rawName) + "&key=AIzaSyA6ydmMYw6vhmuZnXzoWftcnZ-601GokuU&maxResults=20";
+      const fallbackUrl = BLOGGER_POSTS_URL;
+
+      const tryMatch = (items) => {
+        if (!items || !items.length) return null;
+        const normalize = (s) => String(s || "").toLowerCase().replace(/[\u064B-\u0652\u0670]/g, "").replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+        const nName = normalize(name);
+        let best = null;
+        for (const p of items) {
+          const title = String(p.title || "").trim();
+          const nTitle = normalize(title);
+          if (!nTitle) continue;
+          if (nTitle === nName || nTitle.includes(nName) || nName.includes(nTitle)) {
+            const info = extractVideoInfo(p.content || "");
             if (info.ytId || info.videoUrl) {
-              setAppVideo({ ytId: info.ytId, videoUrl: info.videoUrl, thumb: info.thumb, title: match.title });
-              return;
+              best = { ytId: info.ytId, videoUrl: info.videoUrl, thumb: info.thumb, title: p.title };
+              break;
             }
           }
-          setAppVideo(null);
+        }
+        return best;
+      };
+
+      fetch(searchUrl)
+        .then(r => r.ok ? r.json() : Promise.reject())
+        .then(data => {
+          if (cancelled) return;
+          const found = tryMatch(data.items || []);
+          if (found) { setAppVideo(found); return; }
+          // fallback to latest posts
+          return fetch(fallbackUrl).then(r => r.json()).then(d2 => {
+            if (cancelled) return;
+            const found2 = tryMatch(d2.items || []);
+            setAppVideo(found2 || null);
+          });
         })
-        .catch(() => { if (!cancelled) setAppVideo(null); });
+        .catch(() => {
+          if (cancelled) return;
+          fetch(fallbackUrl).then(r => r.json()).then(d2 => {
+            if (cancelled) return;
+            const found2 = tryMatch(d2.items || []);
+            setAppVideo(found2 || null);
+          }).catch(() => { if (!cancelled) setAppVideo(null); });
+        });
+
       return () => { cancelled = true; };
     }, [app]);
     useEffect(() => {
@@ -3404,11 +3432,11 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
         }
       },
       t("req_confirm")
-    )))), (shots.length > 0 || appVideo) && /* @__PURE__ */ React.createElement("div", { className: "bg-screenshots" },
+    )))), (shots.length > 0 || appVideo) && /* @__PURE__ */ React.createElement("div", { className: "bg-screenshots", style: { direction: "rtl" } },
       appVideo && /* @__PURE__ */ React.createElement("div", {
         key: "app-video",
         className: "bg-screenshot",
-        style: { aspectRatio: "16 / 9", maxHeight: "220px", maxWidth: "min(390px, 85vw)", background: "#000", position: "relative", overflow: "hidden" }
+        style: { aspectRatio: "16 / 9", maxHeight: "220px", maxWidth: "min(390px, 85vw)", background: "#000", position: "relative", overflow: "hidden", flex: "0 0 auto" }
       },
         appVideo.ytId ? /* @__PURE__ */ React.createElement("iframe", {
           src: "https://www.youtube.com/embed/" + appVideo.ytId + "?rel=0&modestbranding=1",
