@@ -4209,6 +4209,30 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
       React.createElement(NPSheet, { open: sheet === "lyrics", onClose: () => setSheet(null), bg: sheetBg, title: ar ? "الكلمات" : "Lyrics" },
         React.createElement("div", { className: "np-lyrics" }, lyr.st === "load" ? (ar ? "جاري البحث عن الكلمات..." : "Searching lyrics...") : lyr.st === "ok" ? lyr.text : (ar ? "لا توجد كلمات متاحة لهذه الأغنية" : "No lyrics available"))));
   };
+  const EQ_RANGE = 12;
+  const EQ_PRESETS = [
+    { k: "flat", ar: "مسطّح", en: "Flat", v: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+    { k: "bass", ar: "باس قوي", en: "Bass boost", v: [7, 6, 4, 2, 0, 0, 0, 0, 0, 0] },
+    { k: "treble", ar: "حدة عالية", en: "Treble boost", v: [0, 0, 0, 0, 0, 1, 3, 5, 6, 7] },
+    { k: "vocal", ar: "أصوات", en: "Vocal", v: [-3, -2, -1, 1, 4, 5, 4, 2, 0, -1] },
+    { k: "rock", ar: "روك", en: "Rock", v: [5, 4, 2, -1, -2, -1, 2, 4, 5, 5] },
+    { k: "pop", ar: "بوب", en: "Pop", v: [-1, 1, 3, 4, 3, 0, -1, -1, 1, 2] },
+    { k: "elec", ar: "إلكترونية", en: "Electronic", v: [6, 5, 1, 0, -2, 2, 1, 3, 5, 6] }
+  ];
+  const EQ_H = 170;
+  const eqCurve = (vals, area) => {
+    const M = 9, n = vals.length;
+    const pts = vals.map((v, i) => [(i + .5) * (100 / n), M + (1 - (v + EQ_RANGE) / (2 * EQ_RANGE)) * (EQ_H - 2 * M)]);
+    let d = "M" + pts[0][0] + " " + pts[0][1].toFixed(2);
+    for (let i = 0; i < n - 1; i++) {
+      const p0 = pts[Math.max(i - 1, 0)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(i + 2, n - 1)];
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      const cl = (y) => Math.min(EQ_H - M, Math.max(M, y));
+      d += " C" + c1[0].toFixed(2) + " " + cl(c1[1]).toFixed(2) + " " + c2[0].toFixed(2) + " " + cl(c2[1]).toFixed(2) + " " + p2[0].toFixed(2) + " " + p2[1].toFixed(2);
+    }
+    if (area) d += " L" + pts[n - 1][0] + " " + EQ_H + " L" + pts[0][0] + " " + EQ_H + " Z";
+    return d;
+  };
   const EqualizerPage = ({ eqOn, setEqOn, bands, setBand, volume, setVolume, nav, track }) => {
     const ar = _lang === "ar";
     const art = _npGetArt(track);
@@ -4226,18 +4250,59 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
       }
     };
     const locked = xboom;
+    const cur = (i) => locked ? XBOOM_PRESET[i] : bands[i];
+    const resetAll = () => { setXboom(false); bands.forEach((v, i) => { if (v !== 0) setBand(i, 0); }); };
+    const svgI = (d, size) => React.createElement("svg", { viewBox: "0 0 24 24", width: size || 22, height: size || 22, fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, d.map((x, k) => React.createElement("path", { key: k, d: x })));
+    const dirty = bands.some((v) => v !== 0) || xboom;
+    const applyPreset = (pr) => {
+      setXboom(false);
+      if (!eqOn) setEqOn(true);
+      pr.v.forEach((v, i) => { if (bands[i] !== v) setBand(i, v); });
+    };
+    const activePreset = locked ? null : EQ_PRESETS.find((pr) => pr.v.every((v, i) => v === bands[i]));
     return React.createElement("div", { className: "eq-page", dir: ar ? "rtl" : "ltr", style: { background: eqBg, color: "#f2f4f7", "--eq-accent": `hsl(${Math.round(h[0])},75%,72%)` } },
       React.createElement("header", { className: "eq-head" },
-        React.createElement("button", { type: "button", className: "eq-back", onClick: () => window.history.back(), "aria-label": t("back") }, React.createElement("svg", { viewBox: "0 0 24 24", width: 24, height: 24, fill: "none", stroke: "currentColor", strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round" }, React.createElement("path", { d: ar ? "M9 5l7 7-7 7" : "M15 5l-7 7 7 7" }))),
+        React.createElement("button", { type: "button", className: "eq-back", onClick: () => window.history.back(), "aria-label": t("back") }, svgI([ar ? "M9 5l7 7-7 7" : "M15 5l-7 7 7 7"], 24)),
         React.createElement("h1", null, t("eq_title")),
-        React.createElement("button", { type: "button", className: `eq-style-toggle ${eqOn ? "on" : ""}`, "aria-checked": eqOn ? "true" : "false", onClick: () => setEqOn(!eqOn), "aria-label": "Toggle equalizer" }, React.createElement("span", null, eqOn ? t("eq_on") : t("eq_off")), React.createElement("i", null))),
+        React.createElement("button", { type: "button", className: "eq-icon-btn", onClick: resetAll, disabled: !dirty, "aria-label": ar ? "إعادة الضبط" : "Reset" }, svgI(["M3 12a9 9 0 1 0 3-6.7", "M3 4v5h5"]))),
       track ? React.createElement("div", { className: "eq-track" }, art ? React.createElement("img", { src: art, alt: "" }) : null, React.createElement("div", null, React.createElement("strong", null, track.trackName), React.createElement("span", null, track.artistName))) : null,
-      React.createElement("div", { style: { display: "flex", justifyContent: "center", margin: "12px 0" } },
-        React.createElement("button", { type: "button", className: `eq-style-toggle ${xboom ? "on" : ""}`, style: { padding: "8px 16px", fontSize: "15px" }, onClick: () => applyXboom(!xboom) },
-          ar ? "وضع XBOOM Sound" : "XBOOM Sound Mode")),
-      React.createElement("div", { className: `eq-panel ${eqOn && !locked ? "" : "disabled"}` },
-        React.createElement("div", { className: "eq-bands" }, EQ_LABELS.map((lab, i) => React.createElement("div", { className: "eq-band", key: lab }, React.createElement("input", { type: "range", min: "-12", max: "12", step: "1", value: locked ? XBOOM_PRESET[i] : bands[i], disabled: !eqOn || locked, onChange: (e) => setBand(i, Number(e.target.value)) }), React.createElement("span", null, lab), React.createElement("small", null, ((locked ? XBOOM_PRESET[i] : bands[i]) > 0 ? "+" : "") + (locked ? XBOOM_PRESET[i] : bands[i]))))),
-      React.createElement("div", { className: "eq-volume" }, React.createElement("label", null, t("master_volume")), React.createElement("input", { className: "eq-vol", type: "range", min: "0", max: "1", step: "0.01", value: volume, onChange: (e) => setVolume(Number(e.target.value)) }), React.createElement("span", null, Math.round(volume * 100) + "%"))));
+      React.createElement("section", { className: "eq-card eq-controls" },
+        React.createElement("div", { className: "eq-row" },
+          React.createElement("div", { className: "eq-row-txt" }, React.createElement("b", null, ar ? "تفعيل المعادل" : "Equalizer"), React.createElement("small", null, eqOn ? t("eq_on") : t("eq_off"))),
+          React.createElement("button", { type: "button", className: `eq-style-toggle ${eqOn ? "on" : ""}`, role: "switch", "aria-checked": eqOn ? "true" : "false", onClick: () => setEqOn(!eqOn), "aria-label": "Toggle equalizer" }, React.createElement("i", null))),
+        React.createElement("div", { className: "eq-row eq-row-sep" },
+          React.createElement("div", { className: "eq-row-txt" }, React.createElement("b", null, ar ? "وضع XBOOM Sound" : "XBOOM Sound Mode"), React.createElement("small", null, ar ? "إعداد جاهز يقفل الترددات على وضع XBOOM" : "A ready preset that locks the bands to XBOOM")),
+          React.createElement("button", { type: "button", className: `eq-style-toggle ${xboom ? "on" : ""}`, role: "switch", "aria-checked": xboom ? "true" : "false", onClick: () => applyXboom(!xboom), "aria-label": "XBOOM Sound" }, React.createElement("i", null)))),
+      React.createElement("div", { className: "eq-presets", role: "listbox", "aria-label": ar ? "إعدادات جاهزة" : "Presets" }, EQ_PRESETS.map((pr) => React.createElement("button", { type: "button", key: pr.k, role: "option", "aria-selected": activePreset === pr ? "true" : "false", className: "eq-chip" + (activePreset === pr ? " on" : ""), onClick: () => applyPreset(pr) }, ar ? pr.ar : pr.en))),
+      React.createElement("section", { className: `eq-card eq-panel ${eqOn && !locked ? "" : "disabled"}` },
+        React.createElement("div", { className: "eq-sec-title" }, React.createElement("span", null, ar ? "الترددات" : "Frequency bands"), React.createElement("em", null, "Hz · dB")),
+        React.createElement("div", { className: "eq-vals", dir: "ltr" }, React.createElement("i", { className: "eq-gutter" }), EQ_LABELS.map((lab, i) => React.createElement("b", { key: lab, className: "eq-db" + (cur(i) !== 0 ? " nz" : "") }, (cur(i) > 0 ? "+" : "") + cur(i)))),
+        React.createElement("div", { className: "eq-stage", dir: "ltr" },
+          React.createElement("div", { className: "eq-scale" }, ["+" + EQ_RANGE, "0", "−" + EQ_RANGE].map((x, k) => React.createElement("span", { key: k, className: "eq-scale-" + k }, x))),
+          React.createElement("div", { className: "eq-plot" },
+            React.createElement("i", { className: "eq-gl eq-gl-0" }), React.createElement("i", { className: "eq-gl eq-gl-1" }), React.createElement("i", { className: "eq-gl eq-gl-2" }),
+            React.createElement("svg", { className: "eq-curve", viewBox: "0 0 100 " + EQ_H, preserveAspectRatio: "none", "aria-hidden": "true" },
+              React.createElement("defs", null, React.createElement("linearGradient", { id: "eqfill", x1: "0", y1: "0", x2: "0", y2: "1" }, React.createElement("stop", { offset: "0", stopColor: "var(--eq-accent,#A8C7FA)", stopOpacity: ".38" }), React.createElement("stop", { offset: "1", stopColor: "var(--eq-accent,#A8C7FA)", stopOpacity: "0" }))),
+              React.createElement("path", { d: eqCurve(EQ_LABELS.map((_, i) => cur(i)), true), fill: "url(#eqfill)", stroke: "none" }),
+              React.createElement("path", { d: eqCurve(EQ_LABELS.map((_, i) => cur(i)), false), fill: "none", stroke: "var(--eq-accent,#A8C7FA)", strokeWidth: 2.5, strokeLinecap: "round", vectorEffect: "non-scaling-stroke" })),
+            React.createElement("div", { className: "eq-bands" }, EQ_LABELS.map((lab, i) => {
+              const f = (cur(i) + EQ_RANGE) / (2 * EQ_RANGE);
+              return React.createElement("div", { className: "eq-band", key: lab },
+                React.createElement("div", { className: "eq-rail" }),
+                React.createElement("div", { className: "eq-fill", style: { bottom: "calc(9px + " + Math.min(f, .5) + " * (100% - 18px))", height: "calc(" + Math.abs(f - .5) + " * (100% - 18px))" } }),
+                React.createElement("div", { className: "eq-thumb", style: { bottom: "calc(9px + " + f + " * (100% - 18px))" } }),
+                React.createElement("input", { type: "range", min: -EQ_RANGE, max: EQ_RANGE, step: "1", value: cur(i), disabled: !eqOn || locked, onChange: (e) => setBand(i, Number(e.target.value)), "aria-label": lab + " Hz" }));
+            }))
+          )),
+        React.createElement("div", { className: "eq-vals eq-freqs", dir: "ltr" }, React.createElement("i", { className: "eq-gutter" }), EQ_LABELS.map((lab) => React.createElement("span", { key: lab }, lab)))),
+      React.createElement("section", { className: "eq-card eq-volume" },
+        React.createElement("span", { className: "eq-vol-ic" }, svgI(["M11 5L6 9H2v6h4l5 4V5z", "M15.5 8.5a5 5 0 0 1 0 7", "M18.5 5.5a9 9 0 0 1 0 13"])),
+        React.createElement("div", { className: "eq-vol-wrap", dir: "ltr" },
+          React.createElement("div", { className: "eq-vol-rail" }),
+          React.createElement("div", { className: "eq-vol-fill", style: { width: "calc(" + volume + " * (100% - 22px) + 11px)" } }),
+          React.createElement("div", { className: "eq-vol-thumb", style: { left: "calc(" + volume + " * (100% - 22px))" } }),
+          React.createElement("input", { className: "eq-vol", type: "range", min: "0", max: "1", step: "0.01", value: volume, onChange: (e) => setVolume(Number(e.target.value)), "aria-label": t("master_volume") })),
+        React.createElement("span", { className: "eq-vol-pct" }, Math.round(volume * 100) + "%")));
   };
   const StoreLogo = ({ size = 32 }) => /* @__PURE__ */ React.createElement("img", { className: "store-logo", src: STORE_LOGO_SRC, alt: "", style: { height: size, width: "auto", aspectRatio: "915/1039", objectFit: "contain", flexShrink: 0, display: "block" } });
   const InstallMock = ({ promo, blue }) => {
@@ -4720,9 +4785,6 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
   };
   const MusicPage = ({ nav, play, photo, onOpenAccount, track }) => {
     const ar = _lang === "ar";
-    const [waitHsl, setWaitHsl] = useState(null);
-    const waitArt = _npGetArt(track);
-    useEffect(() => { let off = false; setWaitHsl(null); if (waitArt) _npArtColor(waitArt).then((c) => { if (!off) setWaitHsl(c); }); return () => { off = true; }; }, [waitArt]);
     const [q, setQ] = useState("");
     const [songs, setSongs] = useState([]);
     const [ld, setLd] = useState(true);
@@ -4794,8 +4856,7 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
       ),
       canDel && React.createElement("button", { type: "button", className: "music-row-del", onClick: () => del(s), "aria-label": ar ? "حذف" : "Delete" }, "✕")
     );
-    const pageBg = (waitHsl && !isNaN(waitHsl[0])) ? "hsl(" + Math.round(waitHsl[0]) + "," + Math.round(Math.min(0.35, waitHsl[1] * 0.7) * 100) + "%,12%)" : null;
-    return React.createElement("div", { className: "movies-page music-page", dir: ar ? "rtl" : "ltr", style: pageBg ? { background: pageBg, minHeight: "100%" } : {} },
+    return React.createElement("div", { className: "movies-page music-page", dir: ar ? "rtl" : "ltr" },
       React.createElement("div", { className: "movies-search-bar", style: { display: "flex", alignItems: "center", gap: "10px", direction: "ltr" } },
         React.createElement("button", { type: "button", className: "movies-avatar", onClick: onOpenAccount, "aria-label": "الحساب" }, photo ? React.createElement("img", { src: photo, alt: "" }) : React.createElement("span", null, "GO")),
         React.createElement("input", { type: "search", className: "movies-search-input", placeholder: t("search_songs"), value: q, onChange: (e) => setQ(e.target.value), style: { flex: 1 } })
@@ -4809,7 +4870,7 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
       msg && React.createElement("div", { className: "music-msg" }, msg),
       mineShown.length === 0 ? React.createElement("p", { className: "music-empty" }, ar ? "لا توجد أغاني مرفوعة. ارفع ملفات صوتية من جهازك وستبقى محفوظة هنا." : "No uploaded music yet. Upload audio files from your device and they stay saved here.") : mineShown.map((s) => Row(s, mineShown, true)),
       React.createElement("div", { className: "music-sec-head", style: { marginTop: 18 } }, React.createElement("h2", null, q.trim() ? t("results") : t("top_songs"))),
-      ld ? React.createElement("div", { className: "music-waiting", style: waitHsl ? { background: `linear-gradient(115deg,hsla(${Math.round(waitHsl[0])},${Math.round(Math.min(.45,waitHsl[1]) * 100)}%,28%,.28),transparent 82%)` } : {} }, Array(5).fill(0).map((_, i) => React.createElement(Skel, { key: i, c: "h-14" }))) : songs.map((s) => Row(s, songs, false))
+      ld ? React.createElement("div", { className: "music-waiting" }, Array(5).fill(0).map((_, i) => React.createElement(Skel, { key: i, c: "h-14" }))) : songs.map((s) => Row(s, songs, false))
     );
   };
 
