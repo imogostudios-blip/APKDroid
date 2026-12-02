@@ -862,22 +862,27 @@
     }),
     top: () => fetchC(`https://itunes.apple.com/search?term=app&entity=software&limit=30&country=${country()}`).then((d) => d.results || []),
     cat: (t2, g, l = 20) => fetchC(`https://itunes.apple.com/search?term=${encodeURIComponent(t2)}&entity=software&genreId=${g}&limit=${l}&country=${country()}`).then((d) => d.results || []),
-    // Full tracks via Audius (not 30s iTunes previews)
+    // Music from Audius (full tracks) and Apple iTunes (official previews)
     songs: async (t2, l = 25) => {
+      const term = String(t2 || "").trim();
       const appName = "APKDroidStore";
       const base = "https://api.audius.co/v1";
-      const url = t2 && String(t2).trim() ? `${base}/tracks/search?query=${encodeURIComponent(t2)}&app_name=${appName}&limit=${l}` : `${base}/tracks/trending?app_name=${appName}&limit=${l}`;
-      const d = await fetchC(url);
-      const list = Array.isArray(d == null ? void 0 : d.data) ? d.data : [];
-      return list.filter((x) => x && x.id && x.is_streamable !== false).map((x) => ({
-        trackId: x.id,
-        trackName: x.title || "Untitled",
-        artistName: x.user && x.user.name || "Unknown Artist",
+      const audiusUrl = term ? `${base}/tracks/search?query=${encodeURIComponent(term)}&app_name=${appName}&limit=${l}` : `${base}/tracks/trending?app_name=${appName}&limit=${l}`;
+      const itunesUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(term || "top songs")}&entity=song&limit=${l}&country=${country()}`;
+      const [ad, it] = await Promise.allSettled([fetchC(audiusUrl), fetchC(itunesUrl)]);
+      const audius = ad.status === "fulfilled" && Array.isArray(ad.value && ad.value.data) ? ad.value.data.filter((x) => x && x.id && x.is_streamable !== false).map((x) => ({
+        trackId: "audius-" + x.id, trackName: x.title || "Untitled", artistName: x.user && x.user.name || "Unknown Artist",
         artworkUrl100: x.artwork && (x.artwork["480x480"] || x.artwork["1000x1000"] || x.artwork["150x150"]) || "",
-        artworkUrl60: x.artwork && x.artwork["150x150"] || "",
-        previewUrl: `${base}/tracks/${x.id}/stream?app_name=${appName}`,
-        duration: x.duration || 0
-      }));
+        artworkUrl60: x.artwork && x.artwork["150x150"] || "", previewUrl: `${base}/tracks/${x.id}/stream?app_name=${appName}`,
+        duration: x.duration || 0, source: "Audius"
+      })) : [];
+      const apple = it.status === "fulfilled" && Array.isArray(it.value && it.value.results) ? it.value.results.filter((x) => x && x.trackId && x.previewUrl).map((x) => ({
+        trackId: "itunes-" + x.trackId, appleTrackId: x.trackId, trackName: x.trackName || "Untitled", artistName: x.artistName || "Unknown Artist",
+        artworkUrl100: (x.artworkUrl100 || "").replace("100x100bb", "600x600bb"), artworkUrl60: x.artworkUrl60 || x.artworkUrl100 || "",
+        previewUrl: x.previewUrl, duration: Math.round((x.trackTimeMillis || 0) / 1000), source: "iTunes"
+      })) : [];
+      const seen = new Set();
+      return [...audius, ...apple].filter((x) => { const k = (x.trackName + "|" + x.artistName).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
     }
   };
   const GENRES = { games: { id: 6014, term: "game" }, productivity: { id: 6007, term: "productivity" }, education: { id: 6017, term: "education" }, entertainment: { id: 6016, term: "entertainment" } };
@@ -3567,7 +3572,7 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
       }));
     }
     const orderedArch = [...archives].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.created || 0) - (a.created || 0));
-    return /* @__PURE__ */ React.createElement("div", { className: "lib-wrap pb-20" }, /* @__PURE__ */ React.createElement("div", { className: "movies-search-bar", style: { display: "flex", alignItems: "center", gap: "10px", direction: "ltr" } }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "movies-avatar", onClick: onOpenAccount, "aria-label": "\u0627\u0644\u062D\u0633\u0627\u0628" }, photo ? /* @__PURE__ */ React.createElement("img", { src: photo, alt: "" }) : /* @__PURE__ */ React.createElement("span", null, "GO")), /* @__PURE__ */ React.createElement("input", { type: "search", className: "movies-search-input", placeholder: ar2 ? "\u0627\u0628\u062D\u062B \u0641\u064A \u0645\u0643\u062A\u0628\u062A\u0643..." : "Search your library...", value: lq, onChange: (e) => setLq(e.target.value), style: { flex: 1 } })), /* @__PURE__ */ React.createElement("div", { className: "media-tabs", dir: ar2 ? "rtl" : "ltr" }, [["movies", ar2 ? "\u0627\u0644\u0623\u0641\u0644\u0627\u0645 \u0627\u0644\u0645\u062D\u0641\u0648\u0638\u0629" : "Saved movies"], ["music", ar2 ? "\u0627\u0644\u0645\u0648\u0633\u064A\u0642\u0627 \u0627\u0644\u0645\u062D\u0641\u0648\u0638\u0629" : "Saved music"], ["apps", ar2 ? "\u0627\u0644\u062A\u0637\u0628\u064A\u0642\u0627\u062A \u0627\u0644\u0645\u062D\u0641\u0648\u0638\u0629" : "Saved apps"]].map((x) => /* @__PURE__ */ React.createElement("button", { key: x[0], type: "button", className: "media-tab media-tab-sm" + (tab === x[0] ? " on" : ""), onClick: () => { setTab(x[0]); setSel({}); setMode(false); } }, x[1]))), mode && /* @__PURE__ */ React.createElement("div", { className: "play-seg-row" }, /* @__PURE__ */ React.createElement("button", { type: "button", onClick: selectAll, className: `play-seg ${allSelected ? "on" : ""}` }, allSelected ? t("req_cancel") : t("select_all")), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: removeSelected, disabled: !selectedKeys.length, className: `play-seg ${selectedKeys.length ? "on" : ""}` }, t("delete_sel")), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: archiveSelected, disabled: !selectedKeys.length, className: `play-seg ${selectedKeys.length ? "on" : ""}` }, t("archive"))), empty ? /* @__PURE__ */ React.createElement("div", { className: "text-center py-16 text-muted-foreground" }, /* @__PURE__ */ React.createElement(Icon, { name: "heart", className: "w-12 h-12 mx-auto mb-3 opacity-30" }), /* @__PURE__ */ React.createElement("p", null, t("no_favs")), /* @__PURE__ */ React.createElement("p", { className: "text-sm mt-1" }, t("no_favs_hint"))) : /* @__PURE__ */ React.createElement(React.Fragment, null, (tab === "apps" ? orderedArch.filter(() => !lql) : []).map((ar) => {
+    return /* @__PURE__ */ React.createElement("div", { className: "lib-wrap pb-20" }, /* @__PURE__ */ React.createElement("div", { className: "movies-search-bar", style: { display: "flex", alignItems: "center", gap: "10px", direction: "ltr", background: pageBg || "transparent" } }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "movies-avatar", onClick: onOpenAccount, "aria-label": "\u0627\u0644\u062D\u0633\u0627\u0628" }, photo ? /* @__PURE__ */ React.createElement("img", { src: photo, alt: "" }) : /* @__PURE__ */ React.createElement("span", null, "GO")), /* @__PURE__ */ React.createElement("input", { type: "search", className: "movies-search-input", placeholder: ar2 ? "\u0627\u0628\u062D\u062B \u0641\u064A \u0645\u0643\u062A\u0628\u062A\u0643..." : "Search your library...", value: lq, onChange: (e) => setLq(e.target.value), style: { flex: 1 } })), /* @__PURE__ */ React.createElement("div", { className: "media-tabs", dir: ar2 ? "rtl" : "ltr" }, [["movies", ar2 ? "\u0627\u0644\u0623\u0641\u0644\u0627\u0645 \u0627\u0644\u0645\u062D\u0641\u0648\u0638\u0629" : "Saved movies"], ["music", ar2 ? "\u0627\u0644\u0645\u0648\u0633\u064A\u0642\u0627 \u0627\u0644\u0645\u062D\u0641\u0648\u0638\u0629" : "Saved music"], ["apps", ar2 ? "\u0627\u0644\u062A\u0637\u0628\u064A\u0642\u0627\u062A \u0627\u0644\u0645\u062D\u0641\u0648\u0638\u0629" : "Saved apps"]].map((x) => /* @__PURE__ */ React.createElement("button", { key: x[0], type: "button", className: "media-tab media-tab-sm" + (tab === x[0] ? " on" : ""), onClick: () => { setTab(x[0]); setSel({}); setMode(false); } }, x[1]))), mode && /* @__PURE__ */ React.createElement("div", { className: "play-seg-row" }, /* @__PURE__ */ React.createElement("button", { type: "button", onClick: selectAll, className: `play-seg ${allSelected ? "on" : ""}` }, allSelected ? t("req_cancel") : t("select_all")), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: removeSelected, disabled: !selectedKeys.length, className: `play-seg ${selectedKeys.length ? "on" : ""}` }, t("delete_sel")), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: archiveSelected, disabled: !selectedKeys.length, className: `play-seg ${selectedKeys.length ? "on" : ""}` }, t("archive"))), empty ? /* @__PURE__ */ React.createElement("div", { className: "text-center py-16 text-muted-foreground" }, /* @__PURE__ */ React.createElement(Icon, { name: "heart", className: "w-12 h-12 mx-auto mb-3 opacity-30" }), /* @__PURE__ */ React.createElement("p", null, t("no_favs")), /* @__PURE__ */ React.createElement("p", { className: "text-sm mt-1" }, t("no_favs_hint"))) : /* @__PURE__ */ React.createElement(React.Fragment, null, (tab === "apps" ? orderedArch.filter(() => !lql) : []).map((ar) => {
       const k = "r:" + String(ar.id);
       return /* @__PURE__ */ React.createElement(Box, { key: k, selected: !!sel[k], onHoldKey: k, onOpen: () => setOpenArch(ar) }, /* @__PURE__ */ React.createElement(Icon, { name: "folder", className: "w-6 h-6" }), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("p", { className: "text-sm font-medium truncate" }, ar.name, ar.pinned ? " \u2022" : ""), /* @__PURE__ */ React.createElement("p", { className: "text-xs", style: { opacity: 0.7 } }, (ar.items || []).length, " \u2022 ", t("archives"))), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: (e) => {
         e.stopPropagation();
@@ -3990,13 +3995,18 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
   const DISC_PATH = "M12,3a9,9 0,0 0,-9 9v7a2,2 0,0 0,2 2h2a2,2 0,0 0,2 -2v-4a2,2 0,0 0,-2 -2H5v-1a7,7 0,1 1,14 0v1h-2a2,2 0,0 0,-2 2v4a2,2 0,0 0,2 2h2a2,2 0,0 0,2 -2v-7a9,9 0,0 0,-9 -9Z";
   const discSvg = (size) => React.createElement("svg", { xmlns: "http://www.w3.org/2000/svg", viewBox: "0 0 24 24", width: size, height: size, "aria-hidden": "true" }, React.createElement("path", { d: DISC_PATH, fill: "#FBBC04" }));
   const MiniPlayer = ({ track, playing, progress, duration, onToggle, onClose, onPrev, onNext, onSeek, onOpen, isFav, onFav }) => {
+    const [miniHsl, setMiniHsl] = useState(null);
+    const miniArt = track ? _npGetArt(track) : "";
+    useEffect(() => { let off = false; setMiniHsl(null); if (miniArt) _npArtColor(miniArt).then((c) => { if (!off) setMiniHsl(c); }); return () => { off = true; }; }, [miniArt]);
     if (!track) return null;
     const pct = duration > 0 ? progress / duration * 100 : 0;
-    return /* @__PURE__ */ React.createElement("div", { className: "app-mini bg-[hsl(var(--card))] border-t border-[hsl(var(--border))] shadow-lg" }, /* @__PURE__ */ React.createElement("div", { className: "mp-progress", onClick: (e) => {
+    const mh = miniHsl || [_npHue(track.trackName), .24, .3];
+    const miniBg = `linear-gradient(100deg,hsl(${Math.round(mh[0])},${Math.round(Math.min(.55,mh[1]) * 100)}%,18%),hsl(${Math.round((mh[0]+22)%360)},${Math.round(Math.min(.42,mh[1]) * 100)}%,13%))`;
+    return /* @__PURE__ */ React.createElement("div", { className: "app-mini art-mini-player", style: { background: miniBg, color: "#fff", "--mini-accent": `hsl(${Math.round(mh[0])},75%,72%)` } }, /* @__PURE__ */ React.createElement("div", { className: "mp-progress", onClick: (e) => {
       const r = e.currentTarget.getBoundingClientRect();
       const ratio = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
       onSeek && onSeek(ratio * duration);
-    } }, /* @__PURE__ */ React.createElement("div", { className: "mp-progress-fill", style: { width: pct + "%" } })), /* @__PURE__ */ React.createElement("div", { className: "px-3 py-2 flex items-center gap-2", onClick: onOpen, style: { cursor: "pointer" } }, /* @__PURE__ */ React.createElement("div", { className: "mini-disc" + (playing ? " spin" : "") }, discSvg(22)), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ React.createElement("p", { className: "text-sm font-medium truncate" }, track.trackName), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-muted-foreground truncate" }, track.artistName)), /* @__PURE__ */ React.createElement("button", { onClick: (e) => {
+    } }, /* @__PURE__ */ React.createElement("div", { className: "mp-progress-fill", style: { width: pct + "%" } })), /* @__PURE__ */ React.createElement("div", { className: "px-3 py-2 flex items-center gap-2", onClick: onOpen, style: { cursor: "pointer" } }, /* @__PURE__ */ React.createElement("div", { className: "mini-disc" + (playing ? " spin" : "") }, miniArt ? React.createElement("img", { src: miniArt, alt: "", draggable: false }) : discSvg(22)), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ React.createElement("p", { className: "text-sm font-medium truncate" }, track.trackName), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-muted-foreground truncate" }, track.artistName)), /* @__PURE__ */ React.createElement("button", { onClick: (e) => {
       e.stopPropagation();
       onFav && onFav(track);
     }, className: `p-1.5 ${isFav ? "text-red-500" : "text-muted-foreground"}` }, /* @__PURE__ */ React.createElement(Icon, { name: "heart", className: `w-5 h-5 ${isFav ? "fill-current" : ""}` })), /* @__PURE__ */ React.createElement("button", { onClick: (e) => {
@@ -4013,39 +4023,221 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
       onClose();
     }, className: "p-1.5 text-muted-foreground" }, /* @__PURE__ */ React.createElement(Icon, { name: "x", className: "w-5 h-5" }))));
   };
-  const NowPlaying = ({ track, playing, progress, duration, onToggle, onPrev, onNext, onSeek, onFav, isFav, nav }) => {
-    if (!track) return /* @__PURE__ */ React.createElement("div", { className: "p-8 text-center text-muted-foreground" }, t("app_not_found"));
-    const pct = duration > 0 ? progress / duration * 100 : 0;
+  // ===== Full-screen player (art-adaptive colors) =====
+  const _npColorCache = {};
+  const _npHue = (s) => { let x = 7; const str = String(s || "x"); for (let i = 0; i < str.length; i++) x = (x * 31 + str.charCodeAt(i)) >>> 0; return x % 360; };
+  const _npRgbToHsl = (r, g, b) => {
+    r /= 255; g /= 255; b /= 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+    let h = 0, s = 0;
+    if (mx !== mn) {
+      const d = mx - mn;
+      s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+      h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h *= 60;
+    }
+    return [h, s, l];
+  };
+  const _npArtColor = (url) => new Promise((res) => {
+    if (!url) return res(null);
+    if (_npColorCache[url]) return res(_npColorCache[url]);
+    const img = new Image();
+    if (!/^(blob:|data:)/.test(url)) img.crossOrigin = "anonymous";
+    img.onload = () => {
+      try {
+        const c = document.createElement("canvas");
+        c.width = c.height = 32;
+        const x = c.getContext("2d");
+        x.drawImage(img, 0, 0, 32, 32);
+        const d = x.getImageData(0, 0, 32, 32).data;
+        let r = 0, g = 0, b = 0, w = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const R = d[i], G = d[i + 1], B = d[i + 2];
+          const mx = Math.max(R, G, B), mn = Math.min(R, G, B);
+          const sat = mx ? (mx - mn) / mx : 0;
+          const lum = (mx + mn) / 510;
+          const wt = (0.1 + sat * sat * 3) * (lum > 0.06 && lum < 0.96 ? 1 : 0.15);
+          r += R * wt; g += G * wt; b += B * wt; w += wt;
+        }
+        const out = _npRgbToHsl(r / w, g / w, b / w);
+        _npColorCache[url] = out;
+        res(out);
+      } catch (e) { res(null); }
+    };
+    img.onerror = () => res(null);
+    img.src = url;
+  });
+  const _npBigArt = (u) => (u || "").replace(/\/(\d+)x(\d+)(bb)?\.(jpg|png|jpeg)/i, "/600x600bb.$4");
+  const _npGetArt = (track) => {
+    if (!track) return "";
+    let ov = null;
+    try { ov = getS("apk_song_art", {})[String(track.trackId)]; } catch (e) {}
+    return ov || (track.local ? track.artworkUrl100 : _npBigArt(track.artworkUrl512 || track.artworkUrl100 || track.artworkUrl60)) || "";
+  };
+  const NP_GHOST = (size) => React.createElement("svg", { viewBox: "0 0 200 240", width: size, height: size * 1.2, "aria-hidden": "true" },
+    React.createElement("path", { d: "M20,105a80,80 0 0 1 160,0V206c0,7 -6,10 -12,5c-9,-8 -19,-18 -35,-18c-14,0 -22,11 -33,11c-11,0 -19,-11 -33,-11c-16,0 -26,10 -35,18c-6,5 -12,2 -12,-5Z", fill: "#000" }),
+    React.createElement("rect", { x: 62, y: 88, width: 22, height: 38, rx: 11, fill: "#2b2b2b" }),
+    React.createElement("rect", { x: 116, y: 88, width: 22, height: 38, rx: 11, fill: "#2b2b2b" }));
+  const NPSheet = ({ open, onClose, bg, title, children }) => {
+    if (!open) return null;
+    return React.createElement("div", { className: "np-sheet-wrap", onClick: onClose },
+      React.createElement("div", { className: "np-sheet", style: { background: bg }, onClick: (e) => e.stopPropagation() },
+        React.createElement("div", { className: "np-sheet-grip" }),
+        title ? React.createElement("div", { className: "np-sheet-title" }, title) : null,
+        children));
+  };
+  const NowPlaying = ({ track, playing, progress, duration, onToggle, onPrev, onNext, onSeek, onFav, isFav, nav, eqOn, queue, qIdx, playAt, onArt, onClearArt }) => {
+    const ar = _lang === "ar";
+    const [sheet, setSheet] = useState(null);
+    const [bgHsl, setBgHsl] = useState(null);
+    const [lyr, setLyr] = useState({ st: "idle", text: "" });
+    const fileRef = useRef(null);
+    const touchRef = useRef(null);
+    const art = _npGetArt(track);
+    const tid = track ? String(track.trackId) : "";
+    const [artOk, setArtOk] = useState(true);
+    useEffect(() => { setArtOk(true); }, [art]);
+    useEffect(() => {
+      let off = false;
+      setBgHsl(null);
+      if (art) _npArtColor(art).then((c) => { if (!off) setBgHsl(c); });
+      return () => { off = true; };
+    }, [art]);
+    useEffect(() => { setLyr({ st: "idle", text: "" }); }, [tid]);
+    if (!track) return React.createElement("div", { className: "p-8 text-center text-muted-foreground" }, t("app_not_found"));
+    const showArt = !!art && artOk;
+    const hue = showArt && bgHsl ? bgHsl[0] : _npHue(track.trackName);
+    const sat = showArt && bgHsl ? Math.min(0.42, bgHsl[1] * 0.8) : 0.24;
+    const bg = "hsl(" + Math.round(hue) + "," + Math.round(sat * 100) + "%,16%)";
+    const sheetBg = "hsl(" + Math.round(hue) + "," + Math.round(Math.min(sat, 0.3) * 100) + "%,12%)";
+    const pct = duration > 0 ? Math.min(100, progress / duration * 100) : 0;
     const dl = () => {
       if (!track.previewUrl) return;
       const a = document.createElement("a");
       a.href = track.previewUrl;
-      a.download = (track.trackName || "song") + ".m4a";
+      a.download = (track.trackName || "song") + (track.local ? "" : ".m4a");
       a.target = "_blank";
       a.rel = "noopener";
       document.body.appendChild(a);
       a.click();
       a.remove();
     };
-    return /* @__PURE__ */ React.createElement("div", { className: "pb-28 sm:pb-12 px-4 pt-4 max-w-md mx-auto flex flex-col items-center" }, /* @__PURE__ */ React.createElement("button", { className: "bg-detail-back-btn self-start", onClick: () => window.history.back() }, /* @__PURE__ */ React.createElement(Icon, { name: "left", className: "w-4 h-4" }), " ", t("back")), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-muted-foreground uppercase tracking-wider mb-6" }, t("now_playing")), /* @__PURE__ */ React.createElement("div", { className: "relative mb-8" }, /* @__PURE__ */ React.createElement("div", { className: `mp-disc mp-disc-icon spin ${playing ? "" : "paused"}` }, discSvg("52%"))), /* @__PURE__ */ React.createElement("h1", { className: "text-xl font-bold text-center truncate w-full px-2" }, track.trackName), /* @__PURE__ */ React.createElement("p", { className: "text-sm text-muted-foreground text-center mt-1 mb-6" }, track.artistName), /* @__PURE__ */ React.createElement("div", { className: "w-full px-2" }, /* @__PURE__ */ React.createElement("div", { className: "mp-progress", style: { height: 4 }, onClick: (e) => {
+    const seekFromEvent = (e) => {
       const r = e.currentTarget.getBoundingClientRect();
       const ratio = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
-      onSeek && onSeek(ratio * duration);
-    } }, /* @__PURE__ */ React.createElement("div", { className: "mp-progress-fill", style: { width: pct + "%" } })), /* @__PURE__ */ React.createElement("div", { className: "flex justify-between text-xs text-muted-foreground mt-1.5" }, /* @__PURE__ */ React.createElement("span", null, fmtTime(progress)), /* @__PURE__ */ React.createElement("span", null, fmtTime(duration)))), /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-center gap-5 mt-6" }, /* @__PURE__ */ React.createElement("button", { onClick: onPrev, className: "p-2 text-muted-foreground" }, /* @__PURE__ */ React.createElement(Icon, { name: "prev", className: "w-7 h-7" })), /* @__PURE__ */ React.createElement("button", { onClick: onToggle, className: "w-14 h-14 rounded-full bg-primary text-white flex items-center justify-center shadow-lg" }, /* @__PURE__ */ React.createElement(Icon, { name: playing ? "pause" : "play", className: "w-7 h-7" })), /* @__PURE__ */ React.createElement("button", { onClick: onNext, className: "p-2 text-muted-foreground" }, /* @__PURE__ */ React.createElement(Icon, { name: "next", className: "w-7 h-7" }))), /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-center gap-4 mt-8 w-full" }, /* @__PURE__ */ React.createElement("button", { onClick: dl, className: "flex-1 flex flex-col items-center gap-1 py-3 rounded-xl border border-[hsl(var(--border))] hover:bg-[hsl(var(--muted))]" }, /* @__PURE__ */ React.createElement(Icon, { name: "download", className: "w-5 h-5" }), /* @__PURE__ */ React.createElement("span", { className: "text-xs font-medium" }, t("download_song"))), /* @__PURE__ */ React.createElement("button", { onClick: () => nav("/equalizer"), className: "flex-1 flex flex-col items-center gap-1 py-3 rounded-xl border border-[hsl(var(--border))] hover:bg-[hsl(var(--muted))]" }, /* @__PURE__ */ React.createElement(Icon, { name: "eq", className: "w-5 h-5" }), /* @__PURE__ */ React.createElement("span", { className: "text-xs font-medium" }, t("equalizer"))), /* @__PURE__ */ React.createElement("button", { onClick: () => onFav && onFav(track), className: `flex-1 flex flex-col items-center gap-1 py-3 rounded-xl border border-[hsl(var(--border))] hover:bg-[hsl(var(--muted))] ${isFav ? "text-red-500" : ""}` }, /* @__PURE__ */ React.createElement(Icon, { name: "heart", className: `w-5 h-5 ${isFav ? "fill-current" : ""}` }), /* @__PURE__ */ React.createElement("span", { className: "text-xs font-medium" }, t("favorites")))));
+      onSeek && duration && onSeek(ratio * duration);
+    };
+    const openLyrics = () => {
+      setSheet("lyrics");
+      if (lyr.st !== "idle") return;
+      setLyr({ st: "load", text: "" });
+      const qs = new URLSearchParams({ track_name: track.trackName || "" });
+      if (track.artistName && !track.local) qs.set("artist_name", track.artistName);
+      fetch("https://lrclib.net/api/search?" + qs.toString())
+        .then((r) => r.json())
+        .then((l) => {
+          const hit = (l || []).find((x) => x && x.plainLyrics);
+          setLyr(hit ? { st: "ok", text: hit.plainLyrics } : { st: "none", text: "" });
+        })
+        .catch(() => setLyr({ st: "none", text: "" }));
+    };
+    const onTouchStart = (e) => { const tt = e.touches[0]; touchRef.current = sheet ? null : { y: tt.clientY, x: tt.clientX, tgt: e.target }; };
+    const onTouchMove = (e) => {
+      const s = touchRef.current; if (!s || (s.tgt && s.tgt.closest && s.tgt.closest(".np-bar"))) return;
+      const tt = e.touches[0], dy = Math.max(0, tt.clientY - s.y);
+      if (dy > 0 && Math.abs(tt.clientX - s.x) < 80) { const root = e.currentTarget; root.style.transition = "none"; root.style.transform = `translateY(${dy}px)`; root.style.opacity = String(Math.max(.35, 1 - dy / 520)); }
+    };
+    const onTouchEnd = (e) => {
+      const s = touchRef.current; touchRef.current = null; if (!s) return;
+      const root = e.currentTarget, tt = e.changedTouches[0], dy = tt.clientY - s.y;
+      root.style.transition = "transform .24s ease,opacity .24s ease";
+      if (dy > 115 && Math.abs(tt.clientX - s.x) < 90) { root.style.transform = "translateY(100%)"; root.style.opacity = "0"; setTimeout(() => window.history.back(), 170); }
+      else { root.style.transform = "translateY(0)"; root.style.opacity = "1"; }
+    };
+    const IC = "#f2f4f7";
+    const svgRW = (flip) => React.createElement("svg", { viewBox: "0 0 48 40", width: "100%", height: "100%", fill: IC, stroke: IC, strokeWidth: 6, strokeLinejoin: "round", style: flip ? { transform: "scaleX(-1)" } : null },
+      React.createElement("path", { d: "M22 8V32L6 20Z" }), React.createElement("path", { d: "M43 8V32L27 20Z" }));
+    return React.createElement("div", { className: "np-root", dir: ar ? "rtl" : "ltr", style: { background: bg }, onTouchStart, onTouchMove, onTouchEnd },
+      React.createElement("button", { type: "button", className: "np-back", onClick: () => window.history.back(), "aria-label": ar ? "عودة" : "Back" }, React.createElement("svg", { viewBox: "0 0 24 24", width: 25, height: 25, fill: "none", stroke: "currentColor", strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round" }, React.createElement("path", { d: ar ? "M9 5l7 7-7 7" : "M15 5l-7 7 7 7" }))),
+      React.createElement("div", { className: "np-art" },
+        showArt
+          ? React.createElement("img", { src: art, alt: "", draggable: false, onError: () => setArtOk(false) })
+          : React.createElement("div", { className: "np-art-ph", style: { background: "radial-gradient(120% 85% at 12% 0%, hsl(" + Math.round(hue) + ",58%,30%) 0%, transparent 62%), radial-gradient(90% 70% at 100% 8%, hsl(" + Math.round((hue + 45) % 360) + ",45%,27%) 0%, transparent 60%), linear-gradient(#1c1d1f,#1c1d1f)" } }, NP_GHOST(130))),
+      React.createElement("h1", { className: "np-title" }, track.trackName),
+      React.createElement("div", { className: "np-actions" },
+        React.createElement("button", { type: "button", className: "np-ibtn", onClick: () => onFav && onFav(track), "aria-label": "favorite" },
+          React.createElement("svg", { viewBox: "0 0 24 24", width: 30, height: 30, fill: isFav ? "#f2f4f7" : "currentColor" },
+            isFav
+              ? React.createElement("path", { d: "M3,5C3,2.791 4.791,1 7,1H17C19.209,1 21,2.791 21,5V20C21,22.472 18.178,23.883 16.2,22.4L12,19.25L7.8,22.4C5.822,23.883 3,22.472 3,20V5Z" })
+              : React.createElement("path", { d: "M11.539,17.112C11.876,16.937 12.288,16.967 12.6,17.2L17.4,20.8C18.06,21.294 19,20.824 19,20V5C19,3.895 18.105,3 17,3H7C5.895,3 5,3.895 5,5V20C5,20.824 5.94,21.294 6.6,20.8L11.4,17.2L11.539,17.112ZM21,20C21,22.472 18.178,23.883 16.2,22.4L12,19.249L7.8,22.4C5.822,23.883 3,22.472 3,20V5C3,2.791 4.791,1 7,1H17C19.209,1 21,2.791 21,5V20Z" }))),
+        React.createElement("button", { type: "button", className: "np-ibtn", onClick: () => setSheet("menu"), "aria-label": "more" },
+          React.createElement("svg", { viewBox: "0 0 24 24", width: 26, height: 26, fill: "currentColor" },
+            React.createElement("circle", { cx: 12, cy: 5, r: 2 }), React.createElement("circle", { cx: 12, cy: 12, r: 2 }), React.createElement("circle", { cx: 12, cy: 19, r: 2 })))),
+      React.createElement("div", { className: "np-spacer" }),
+      React.createElement("div", { className: "np-bar-wrap", dir: "ltr" },
+        React.createElement("div", { className: "np-bar", onPointerDown: (e) => { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (er) {} seekFromEvent(e); }, onPointerMove: (e) => { if (e.buttons) seekFromEvent(e); } },
+          React.createElement("div", { className: "np-bar-fill", style: { width: pct + "%" } })),
+        React.createElement("div", { className: "np-times" }, React.createElement("span", null, fmtTime(progress)), React.createElement("span", null, fmtTime(duration)))),
+      React.createElement("div", { className: "np-ctrl", dir: "ltr" },
+        React.createElement("button", { type: "button", className: "np-skip", onClick: onPrev, "aria-label": "prev" }, svgRW(false)),
+        React.createElement("button", { type: "button", className: "np-play", onClick: onToggle, "aria-label": "play" },
+          playing
+            ? React.createElement("svg", { viewBox: "0 0 32 32", width: "100%", height: "100%", fill: "#F8F9F9" },
+                React.createElement("path", { d: "M19,8C19,6.114 19,5.172 19.586,4.586C19.586,4.586 19.586,4.586 19.586,4.586C20.172,4 21.114,4 23,4C24.886,4 25.828,4 26.414,4.586C26.414,4.586 26.414,4.586 26.414,4.586C27,5.172 27,6.114 27,8V24C27,25.886 27,26.828 26.414,27.414C25.828,28 24.886,28 23,28C21.114,28 20.172,28 19.586,27.414C19.586,27.414 19.586,27.414 19.586,27.414C19,26.828 19,25.886 19,24V8Z" }),
+                React.createElement("path", { d: "M5.586,4.703C5,5.406 5,6.537 5,8.8C5,11.063 5,20.937 5,23.2C5,25.463 5,26.594 5.586,27.297C6.172,28 7.114,28 9,28C10.886,28 11.828,28 12.414,27.297C13,26.594 13,25.463 13,23.2C13,20.937 13,11.063 13,8.8C13,6.537 13,5.406 12.414,4.703C11.828,4 10.886,4 9,4C7.114,4 6.172,4 5.586,4.703Z" }))
+            : React.createElement("svg", { viewBox: "0 0 32 32", width: "100%", height: "100%", fill: "#F8F9F9" },
+                React.createElement("path", { d: "M27.911,14.931C28.03,15.639 28.03,16.361 27.911,17.069C27.635,18.723 26.581,19.934 25.294,20.996C24.033,22.035 22.255,23.158 20.073,24.537L19.865,24.668C17.49,26.169 15.566,27.384 13.987,28.121C12.39,28.867 10.763,29.314 9.135,28.736C8.448,28.492 7.809,28.125 7.247,27.651C5.916,26.529 5.434,24.87 5.216,23.081C5,21.314 5,18.993 5,16.127V15.873C5,13.007 5,10.686 5.216,8.919C5.434,7.13 5.916,5.471 7.247,4.349C7.809,3.875 8.448,3.508 9.135,3.264C10.763,2.686 12.39,3.133 13.987,3.879C15.566,4.616 17.49,5.831 19.865,7.332L20.073,7.463C22.255,8.842 24.033,9.965 25.294,11.005C26.581,12.066 27.635,13.277 27.911,14.931Z" }))),
+        React.createElement("button", { type: "button", className: "np-skip", onClick: onNext, "aria-label": "next" }, svgRW(true))),
+      React.createElement("div", { className: "np-bottom", dir: "ltr" },
+        React.createElement("button", { type: "button", className: "np-bbtn np-bq", onClick: () => setSheet("queue"), "aria-label": "queue" },
+          React.createElement("svg", { viewBox: "0 0 140 140", width: 34, height: 30, fill: "currentColor" },
+            React.createElement("path", { d: "M29.06,52.68C36.89,34.02 56.85,22.91 76.83,26.07C91.82,28.44 103.55,37.79 109.73,50.01C111.52,53.55 115.96,54.92 119.49,53.09C123,51.27 124.46,46.95 122.67,43.42C114.59,27.45 99.34,15.18 79.84,11.83C52.78,7.19 25.67,22.28 15.38,47.73C8.45,64.87 10.08,82.92 17.9,97.66C19.74,101.15 24.11,102.43 27.61,100.62C31.19,98.77 32.59,94.36 30.71,90.81C24.76,79.55 23.59,65.74 29.06,52.68Z" }),
+            React.createElement("path", { d: "M111.01,87.43C103.18,106.09 83.23,117.19 63.24,114.03C48.25,111.66 36.52,102.31 30.35,90.1C28.55,86.53 24.14,85.18 20.59,87.01C17.08,88.83 15.62,93.15 17.4,96.68C25.49,112.65 40.73,124.93 60.23,128.27C87.29,132.91 114.4,117.82 124.69,92.37C131.63,75.24 129.99,57.18 122.18,42.44C120.33,38.95 115.96,37.67 112.46,39.49C108.89,41.33 107.49,45.74 109.36,49.3C115.31,60.56 116.48,74.37 111.01,87.43Z" }),
+            React.createElement("path", { d: "M93.69,65.31C98.03,67.81 98.03,74.08 93.69,76.58L62.5,94.6C58.16,97.11 52.73,93.98 52.73,88.96V52.93C52.73,47.91 58.16,44.78 62.5,47.29L93.69,65.31Z" }))),
+        React.createElement("button", { type: "button", className: "np-bbtn np-lyr", onClick: openLyrics }, ar ? "الكلمات" : "Lyrics"),
+        React.createElement("button", { type: "button", className: "np-bbtn np-beq", onClick: () => nav("/equalizer"), "aria-label": "equalizer" },
+          React.createElement("svg", { viewBox: "0 0 24 24", width: 28, height: 32, fill: "#FFFFFF" },
+            React.createElement("path", { d: "M4.5,19v-9.5h3v9.5zM10.5,19v-14h3v14zM16.5,19v-6h3v6z" })),
+          React.createElement("span", { className: "np-on" }, eqOn ? "ON" : "OFF"))),
+      React.createElement("input", { ref: fileRef, type: "file", accept: "image/*", hidden: true, onChange: (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; setSheet(null); if (f && onArt) onArt(f); } }),
+      React.createElement(NPSheet, { open: sheet === "menu", onClose: () => setSheet(null), bg: sheetBg, title: track.trackName },
+        React.createElement("button", { type: "button", className: "np-row", onClick: () => fileRef.current && fileRef.current.click() }, React.createElement("span", null, ar ? "رفع صورة للموسيقا من التخزين" : "Upload cover from storage"), React.createElement("span", { className: "np-row-ic" }, React.createElement("svg", { viewBox: "0 0 24 24", width: 21, height: 21, fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, React.createElement("rect", { x: 3, y: 3, width: 18, height: 18, rx: 2 }), React.createElement("circle", { cx: 8.5, cy: 8.5, r: 1.5 }), React.createElement("path", { d: "M21 15l-5-5L5 21" })))),
+        (art ? React.createElement("button", { type: "button", className: "np-row", onClick: () => { setSheet(null); onClearArt && onClearArt(); } }, React.createElement("span", null, ar ? "إزالة الصورة" : "Remove cover"), React.createElement("span", { className: "np-row-ic" }, React.createElement("svg", { viewBox: "0 0 24 24", width: 21, height: 21, fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" }, React.createElement("path", { d: "M6 6l12 12M18 6L6 18" })))) : null),
+        (track.previewUrl ? React.createElement("button", { type: "button", className: "np-row", onClick: () => { setSheet(null); dl(); } }, React.createElement("span", null, t("download_song")), React.createElement("span", { className: "np-row-ic" }, React.createElement("svg", { viewBox: "0 0 24 24", width: 21, height: 21, fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" }, React.createElement("path", { d: "M12 3v12m-5-5l5 5 5-5M4 20h16" })))) : null)),
+      React.createElement(NPSheet, { open: sheet === "queue", onClose: () => setSheet(null), bg: sheetBg, title: ar ? "قائمة الانتظار" : "Queue" },
+        React.createElement("div", { className: "np-list" }, (queue || []).map((s, i) => React.createElement("button", { key: String(s.trackId) + "-" + i, type: "button", className: "np-row" + (i === qIdx ? " on" : ""), onClick: () => { setSheet(null); playAt && playAt(queue, i); } }, React.createElement("span", { className: "np-row-name" }, s.trackName), React.createElement("span", { className: "np-row-sub" }, s.artistName))))),
+      React.createElement(NPSheet, { open: sheet === "lyrics", onClose: () => setSheet(null), bg: sheetBg, title: ar ? "الكلمات" : "Lyrics" },
+        React.createElement("div", { className: "np-lyrics" }, lyr.st === "load" ? (ar ? "جاري البحث عن الكلمات..." : "Searching lyrics...") : lyr.st === "ok" ? lyr.text : (ar ? "لا توجد كلمات متاحة لهذه الأغنية" : "No lyrics available"))));
   };
-  const EqualizerPage = ({ eqOn, setEqOn, bands, setBand, volume, setVolume, nav }) => {
-    return /* @__PURE__ */ React.createElement("div", { className: "pb-28 sm:pb-12 px-4 pt-4 max-w-lg mx-auto" }, /* @__PURE__ */ React.createElement("button", { className: "bg-detail-back-btn", onClick: () => window.history.back() }, /* @__PURE__ */ React.createElement(Icon, { name: "left", className: "w-4 h-4" }), " ", t("back")), /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between mt-2 mb-6" }, /* @__PURE__ */ React.createElement("h1", { className: "text-xl font-bold" }, t("eq_title")), /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ React.createElement("span", { className: "text-xs text-muted-foreground" }, eqOn ? t("eq_on") : t("eq_off")), /* @__PURE__ */ React.createElement("button", { type: "button", className: `eq-switch ${eqOn ? "on" : ""}`, onClick: () => setEqOn(!eqOn), "aria-label": "Toggle EQ" }))), /* @__PURE__ */ React.createElement("div", { className: `eq-bands ${eqOn ? "" : "opacity-40 pointer-events-none"}` }, EQ_LABELS.map((lab, i) => /* @__PURE__ */ React.createElement("div", { className: "eq-band", key: lab }, /* @__PURE__ */ React.createElement(
-      "input",
-      {
-        type: "range",
-        min: "-12",
-        max: "12",
-        step: "1",
-        value: bands[i],
-        disabled: !eqOn,
-        onChange: (e) => setBand(i, Number(e.target.value))
+  const EqualizerPage = ({ eqOn, setEqOn, bands, setBand, volume, setVolume, nav, track }) => {
+    const ar = _lang === "ar";
+    const art = _npGetArt(track);
+    const [eqHsl, setEqHsl] = useState(null);
+    const [xboom, setXboom] = useState(false);
+    useEffect(() => { let off = false; setEqHsl(null); if (art) _npArtColor(art).then((c) => { if (!off) setEqHsl(c); }); return () => { off = true; }; }, [art]);
+    const h = eqHsl || [_npHue(track && track.trackName), .24, .3];
+    const eqBg = `hsl(${Math.round(h[0])},${Math.round(Math.min(.42,h[1]) * 100)}%,16%)`;
+    const XBOOM_PRESET = [-12, -12, -12, -12, -12, -12, -12, 0, 0, 0];
+    const applyXboom = (on) => {
+      setXboom(on);
+      if (on) {
+        if (!eqOn) setEqOn(true);
+        XBOOM_PRESET.forEach((v, i) => { if (bands[i] !== v) setBand(i, v); });
       }
-    ), /* @__PURE__ */ React.createElement("span", null, lab)))), /* @__PURE__ */ React.createElement("div", { className: "mt-8 px-2" }, /* @__PURE__ */ React.createElement("label", { className: "text-sm font-medium text-muted-foreground" }, t("master_volume")), /* @__PURE__ */ React.createElement("input", { className: "eq-vol mt-3 w-full", type: "range", min: "0", max: "1", step: "0.01", value: volume, onChange: (e) => setVolume(Number(e.target.value)) }), /* @__PURE__ */ React.createElement("div", { className: "text-xs text-muted-foreground text-right mt-1" }, Math.round(volume * 100), "%")));
+    };
+    const locked = xboom;
+    return React.createElement("div", { className: "eq-page", dir: ar ? "rtl" : "ltr", style: { background: eqBg, color: "#f2f4f7", "--eq-accent": `hsl(${Math.round(h[0])},75%,72%)` } },
+      React.createElement("header", { className: "eq-head" },
+        React.createElement("button", { type: "button", className: "eq-back", onClick: () => window.history.back(), "aria-label": t("back") }, React.createElement("svg", { viewBox: "0 0 24 24", width: 24, height: 24, fill: "none", stroke: "currentColor", strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round" }, React.createElement("path", { d: ar ? "M9 5l7 7-7 7" : "M15 5l-7 7 7 7" }))),
+        React.createElement("h1", null, t("eq_title")),
+        React.createElement("button", { type: "button", className: `eq-style-toggle ${eqOn ? "on" : ""}`, "aria-checked": eqOn ? "true" : "false", onClick: () => setEqOn(!eqOn), "aria-label": "Toggle equalizer" }, React.createElement("span", null, eqOn ? t("eq_on") : t("eq_off")), React.createElement("i", null))),
+      track ? React.createElement("div", { className: "eq-track" }, art ? React.createElement("img", { src: art, alt: "" }) : null, React.createElement("div", null, React.createElement("strong", null, track.trackName), React.createElement("span", null, track.artistName))) : null,
+      React.createElement("div", { style: { display: "flex", justifyContent: "center", margin: "12px 0" } },
+        React.createElement("button", { type: "button", className: `eq-style-toggle ${xboom ? "on" : ""}`, style: { padding: "8px 16px", fontSize: "15px" }, onClick: () => applyXboom(!xboom) },
+          ar ? "وضع XBOOM Sound" : "XBOOM Sound Mode")),
+      React.createElement("div", { className: `eq-panel ${eqOn && !locked ? "" : "disabled"}` },
+        React.createElement("div", { className: "eq-bands" }, EQ_LABELS.map((lab, i) => React.createElement("div", { className: "eq-band", key: lab }, React.createElement("input", { type: "range", min: "-12", max: "12", step: "1", value: locked ? XBOOM_PRESET[i] : bands[i], disabled: !eqOn || locked, onChange: (e) => setBand(i, Number(e.target.value)) }), React.createElement("span", null, lab), React.createElement("small", null, ((locked ? XBOOM_PRESET[i] : bands[i]) > 0 ? "+" : "") + (locked ? XBOOM_PRESET[i] : bands[i]))))),
+      React.createElement("div", { className: "eq-volume" }, React.createElement("label", null, t("master_volume")), React.createElement("input", { className: "eq-vol", type: "range", min: "0", max: "1", step: "0.01", value: volume, onChange: (e) => setVolume(Number(e.target.value)) }), React.createElement("span", null, Math.round(volume * 100) + "%"))));
   };
   const StoreLogo = ({ size = 32 }) => /* @__PURE__ */ React.createElement("img", { className: "store-logo", src: STORE_LOGO_SRC, alt: "", style: { height: size, width: "auto", aspectRatio: "915/1039", objectFit: "contain", flexShrink: 0, display: "block" } });
   const InstallMock = ({ promo, blue }) => {
@@ -4494,8 +4686,43 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
     React.createElement("button", { type: "button", className: "media-tab" + (active === "videos" ? " on" : ""), onClick: () => active !== "videos" && nav("/movies") }, _lang === "ar" ? "فيديوهات" : "Videos"),
     React.createElement("button", { type: "button", className: "media-tab" + (active === "music" ? " on" : ""), onClick: () => active !== "music" && nav("/songs") }, _lang === "ar" ? "موسيقا" : "Music")
   );
-  const MusicPage = ({ nav, play, photo, onOpenAccount }) => {
+  const readId3Art = async (file) => {
+    try {
+      const hd = new Uint8Array(await file.slice(0, 10).arrayBuffer());
+      if (hd[0] !== 0x49 || hd[1] !== 0x44 || hd[2] !== 0x33) return null;
+      const ver = hd[3];
+      const ss = (a, o) => ((a[o] & 127) << 21) | ((a[o + 1] & 127) << 14) | ((a[o + 2] & 127) << 7) | (a[o + 3] & 127);
+      const size = ss(hd, 6);
+      const tag = new Uint8Array(await file.slice(10, 10 + Math.min(size, 8 * 1024 * 1024)).arrayBuffer());
+      let p = 0;
+      if (hd[5] & 0x40) p = ver === 4 ? ss(tag, 0) : ((tag[0] << 24) | (tag[1] << 16) | (tag[2] << 8) | tag[3]) + 4;
+      while (p + 10 <= tag.length && tag[p] !== 0) {
+        const id = String.fromCharCode(tag[p], tag[p + 1], tag[p + 2], tag[p + 3]);
+        const fs = ver === 4 ? ss(tag, p + 4) : (((tag[p + 4] << 24) | (tag[p + 5] << 16) | (tag[p + 6] << 8) | tag[p + 7]) >>> 0);
+        if (id === "APIC" && ver >= 3) {
+          const d = tag.subarray(p + 10, p + 10 + fs);
+          const enc = d[0];
+          let i = 1;
+          while (i < d.length && d[i] !== 0) i++;
+          const mime = String.fromCharCode.apply(null, d.subarray(1, i));
+          i += 2;
+          if (enc === 0 || enc === 3) { while (i < d.length && d[i] !== 0) i++; i++; }
+          else { while (i + 1 < d.length && !(d[i] === 0 && d[i + 1] === 0)) i += 2; i += 2; }
+          const data = d.subarray(i);
+          if (data.length < 100) return null;
+          const isPng = data[0] === 0x89 && data[1] === 0x50;
+          return new Blob([data], { type: mime.indexOf("/") > 0 ? mime : (isPng ? "image/png" : "image/jpeg") });
+        }
+        p += 10 + fs;
+      }
+    } catch (e) {}
+    return null;
+  };
+  const MusicPage = ({ nav, play, photo, onOpenAccount, track }) => {
     const ar = _lang === "ar";
+    const [waitHsl, setWaitHsl] = useState(null);
+    const waitArt = _npGetArt(track);
+    useEffect(() => { let off = false; setWaitHsl(null); if (waitArt) _npArtColor(waitArt).then((c) => { if (!off) setWaitHsl(c); }); return () => { off = true; }; }, [waitArt]);
     const [q, setQ] = useState("");
     const [songs, setSongs] = useState([]);
     const [ld, setLd] = useState(true);
@@ -4504,9 +4731,10 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
     const [msg, setMsg] = useState("");
     const fileRef = useRef(null);
     const urlsRef = useRef({});
+    const artUrl = (r) => { if (!r.art) return ""; const k = "art:" + r.id; if (!urlsRef.current[k]) urlsRef.current[k] = URL.createObjectURL(r.art); return urlsRef.current[k]; };
     const toSong = (r) => {
       if (!urlsRef.current[r.id]) urlsRef.current[r.id] = URL.createObjectURL(r.blob);
-      return { trackId: "local-" + r.id, localId: r.id, trackName: r.name, artistName: r.artist || (ar ? "من جهازك" : "From your device"), artworkUrl100: "", artworkUrl60: "", previewUrl: urlsRef.current[r.id], duration: 0, local: true };
+      return { trackId: "local-" + r.id, localId: r.id, trackName: r.name, artistName: r.artist || (ar ? "من جهازك" : "From your device"), artworkUrl100: artUrl(r), artworkUrl60: artUrl(r), previewUrl: urlsRef.current[r.id], duration: 0, local: true };
     };
     const loadMine = async () => {
       try {
@@ -4533,12 +4761,18 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
       setBusy(true);
       setMsg("");
       let ok = 0, bad = 0;
-      for (let i = 0; i < files.length; i++) {
-        const f = files[i];
+      const isImg = (f) => (f.type || "").startsWith("image/") || /\.(jpe?g|png|webp|gif|bmp)$/i.test(f.name);
+      const imgs = files.filter(isImg);
+      const auds = files.filter((f) => !isImg(f));
+      for (let i = 0; i < auds.length; i++) {
+        const f = auds[i];
         if (!(f.type || "").startsWith("audio/") && !/\.(mp3|m4a|aac|wav|ogg|opus|flac|weba|webm)$/i.test(f.name)) { bad++; continue; }
         const base = f.name.replace(/\.[^.]+$/, "");
+        let art = imgs.find((im) => im.name.replace(/\.[^.]+$/, "").toLowerCase() === base.toLowerCase()) || (auds.length === 1 && imgs.length === 1 ? imgs[0] : null);
+        if (!art) art = await readId3Art(f);
         const parts = base.split(" - ");
         const rec = { id: Date.now() + "-" + i + "-" + Math.random().toString(36).slice(2, 7), name: (parts.length > 1 ? parts.slice(1).join(" - ") : base).trim() || base, artist: parts.length > 1 ? parts[0].trim() : "", type: f.type, size: f.size, added: Date.now() + i, blob: f };
+        if (art) rec.art = art;
         try { await musicPut(rec); ok++; } catch (err) { bad++; }
       }
       await loadMine();
@@ -4560,7 +4794,8 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
       ),
       canDel && React.createElement("button", { type: "button", className: "music-row-del", onClick: () => del(s), "aria-label": ar ? "حذف" : "Delete" }, "✕")
     );
-    return React.createElement("div", { className: "movies-page music-page", dir: ar ? "rtl" : "ltr" },
+    const pageBg = (waitHsl && !isNaN(waitHsl[0])) ? "hsl(" + Math.round(waitHsl[0]) + "," + Math.round(Math.min(0.35, waitHsl[1] * 0.7) * 100) + "%,12%)" : null;
+    return React.createElement("div", { className: "movies-page music-page", dir: ar ? "rtl" : "ltr", style: pageBg ? { background: pageBg, minHeight: "100%" } : {} },
       React.createElement("div", { className: "movies-search-bar", style: { display: "flex", alignItems: "center", gap: "10px", direction: "ltr" } },
         React.createElement("button", { type: "button", className: "movies-avatar", onClick: onOpenAccount, "aria-label": "الحساب" }, photo ? React.createElement("img", { src: photo, alt: "" }) : React.createElement("span", null, "GO")),
         React.createElement("input", { type: "search", className: "movies-search-input", placeholder: t("search_songs"), value: q, onChange: (e) => setQ(e.target.value), style: { flex: 1 } })
@@ -4569,12 +4804,12 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
       React.createElement("div", { className: "music-sec-head" },
         React.createElement("h2", null, ar ? "موسيقاي" : "My music"),
         React.createElement("button", { type: "button", className: "music-upload", disabled: busy, onClick: () => fileRef.current && fileRef.current.click() }, busy ? (ar ? "جاري الحفظ..." : "Saving...") : (ar ? "＋ رفع من الجهاز" : "+ Upload from device")),
-        React.createElement("input", { ref: fileRef, type: "file", accept: "audio/*", multiple: true, style: { display: "none" }, onChange: onFiles })
+        React.createElement("input", { ref: fileRef, type: "file", accept: "audio/*,image/*", multiple: true, style: { display: "none" }, onChange: onFiles })
       ),
       msg && React.createElement("div", { className: "music-msg" }, msg),
       mineShown.length === 0 ? React.createElement("p", { className: "music-empty" }, ar ? "لا توجد أغاني مرفوعة. ارفع ملفات صوتية من جهازك وستبقى محفوظة هنا." : "No uploaded music yet. Upload audio files from your device and they stay saved here.") : mineShown.map((s) => Row(s, mineShown, true)),
       React.createElement("div", { className: "music-sec-head", style: { marginTop: 18 } }, React.createElement("h2", null, q.trim() ? t("results") : t("top_songs"))),
-      ld ? React.createElement("div", { style: { padding: "0 8px" } }, Array(5).fill(0).map((_, i) => React.createElement(Skel, { key: i, c: "h-14" }))) : songs.map((s) => Row(s, songs, false))
+      ld ? React.createElement("div", { className: "music-waiting", style: waitHsl ? { background: `linear-gradient(115deg,hsla(${Math.round(waitHsl[0])},${Math.round(Math.min(.45,waitHsl[1]) * 100)}%,28%,.28),transparent 82%)` } : {} }, Array(5).fill(0).map((_, i) => React.createElement(Skel, { key: i, c: "h-14" }))) : songs.map((s) => Row(s, songs, false))
     );
   };
 
@@ -5195,6 +5430,64 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
     const play = (song) => {
       playAt([song], 0);
     };
+    const _artToDataUrl = (file) => new Promise((res) => {
+      const fr = new FileReader();
+      fr.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const m = Math.min(1, 600 / Math.max(img.width, img.height));
+            const c = document.createElement("canvas");
+            c.width = Math.max(1, Math.round(img.width * m));
+            c.height = Math.max(1, Math.round(img.height * m));
+            c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+            res(c.toDataURL("image/jpeg", 0.85));
+          } catch (e) { res(String(fr.result || "")); }
+        };
+        img.onerror = () => res("");
+        img.src = String(fr.result || "");
+      };
+      fr.onerror = () => res("");
+      fr.readAsDataURL(file);
+    });
+    const _patchTrackArt = (id, url) => {
+      const f = (s) => String(s.trackId) === String(id) ? { ...s, artworkUrl100: url, artworkUrl60: url, artworkUrl512: url } : s;
+      setTrack((p) => p ? f(p) : p);
+      setQueue((q) => q.map(f));
+    };
+    const setTrackArt = async (file) => {
+      if (!track || !file) return;
+      if (track.local) {
+        try {
+          const all = await musicAll();
+          const r = all.find((x) => x.id === track.localId);
+          if (r) { r.art = file; await musicPut(r); }
+        } catch (e) {}
+        _patchTrackArt(track.trackId, URL.createObjectURL(file));
+      } else {
+        const du = await _artToDataUrl(file);
+        if (!du) return;
+        const m = getS("apk_song_art", {});
+        m[String(track.trackId)] = du;
+        setS("apk_song_art", m);
+        _patchTrackArt(track.trackId, du);
+      }
+    };
+    const clearTrackArt = async () => {
+      if (!track) return;
+      if (track.local) {
+        try {
+          const all = await musicAll();
+          const r = all.find((x) => x.id === track.localId);
+          if (r) { delete r.art; await musicPut(r); }
+        } catch (e) {}
+      } else {
+        const m = getS("apk_song_art", {});
+        delete m[String(track.trackId)];
+        setS("apk_song_art", m);
+      }
+      _patchTrackArt(track.trackId, "");
+    };
     const playFromList = (song, list) => {
       const idx = list.findIndex((s) => s.trackId === song.trackId);
       playAt(list, idx >= 0 ? idx : 0);
@@ -5261,7 +5554,7 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
     } else if (route === "/favorites") page = /* @__PURE__ */ React.createElement(Favs, { favs, songFavs, open, toggle, toggleSongFav, play: playFromList, nav, photo: profile && profile.photo, onOpenAccount: () => setAccOpen(true) });
     else if (route === "/downloads") page = /* @__PURE__ */ React.createElement(DownloadsManager, { open });
     else if (route.startsWith("/lvideo/")) page = /* @__PURE__ */ React.createElement(LocalVideoPage, { id: decodeURIComponent(route.slice("/lvideo/".length)), nav });
-    else if (route === "/songs") page = /* @__PURE__ */ React.createElement(MusicPage, { nav, play: playFromList, photo: profile && profile.photo, onOpenAccount: () => setAccOpen(true) });
+    else if (route === "/songs") page = /* @__PURE__ */ React.createElement(MusicPage, { nav, play: playFromList, photo: profile && profile.photo, onOpenAccount: () => setAccOpen(true), track });
     else if (route === "/movies") page = /* @__PURE__ */ React.createElement(MoviesPage, { nav, photo: profile && profile.photo, onOpenAccount: () => setAccOpen(true) });
     else if (route.startsWith("/movie/")) {
       const mid = decodeURIComponent(route.slice("/movie/".length));
@@ -5272,8 +5565,8 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
     else if (route === "/you-publish") page = /* @__PURE__ */ React.createElement(PublishPage, { nav });
     else if (route === "/you-projects") page = /* @__PURE__ */ React.createElement(ProjectsPage, { nav });
     else if (route.startsWith("/you-project/")) page = /* @__PURE__ */ React.createElement(ProjectGate, { route, nav });
-    else if (route === "/now-playing") page = /* @__PURE__ */ React.createElement(NowPlaying, { track, playing, progress, duration, onToggle: togglePlay, onPrev: playPrev, onNext: playNext, onSeek: seekTo, onFav: toggleSongFav, isFav: isSongFav, nav });
-    else if (route === "/equalizer") page = /* @__PURE__ */ React.createElement(EqualizerPage, { eqOn, setEqOn, bands, setBand, volume, setVolume, nav });
+    else if (route === "/now-playing") page = /* @__PURE__ */ React.createElement(NowPlaying, { track, playing, progress, duration, onToggle: togglePlay, onPrev: playPrev, onNext: playNext, onSeek: seekTo, onFav: toggleSongFav, isFav: isSongFav, nav, eqOn, queue, qIdx, playAt, onArt: setTrackArt, onClearArt: clearTrackArt });
+    else if (route === "/equalizer") page = /* @__PURE__ */ React.createElement(EqualizerPage, { eqOn, setEqOn, bands, setBand, volume, setVolume, nav, track });
     else if (route === "/settings") page = /* @__PURE__ */ React.createElement(Settings, { selStore, setSelStore, style2, setStyle2, setExpMode, lang, setLang, night, setNight, nav, countryCode: country2, setCountry });
     else if (route.startsWith("/category/")) page = /* @__PURE__ */ React.createElement(Category, { genre: route.split("/")[2], open });
     else page = /* @__PURE__ */ React.createElement(Home, { nav, open, openInstall });
@@ -5284,7 +5577,7 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
     }, [route]);
     if (!onboardDone) return /* @__PURE__ */ React.createElement(OnboardFlow, { onFinish: finishOnboard, setLang, setTheme, setExpMode, setStyle2 });
     if (isBlockedCountry(country2)) return /* @__PURE__ */ React.createElement(CountryBlock, { country: country2, setCountry, lang });
-    return /* @__PURE__ */ React.createElement("div", { className: "app-shell", key: lang }, /* @__PURE__ */ React.createElement(AccountHub, { open: accOpen, onClose: () => setAccOpen(false), nav, theme, setTheme, profile, setProfile, lang, night, setNight, style2 }), /* @__PURE__ */ React.createElement(AccPick, { open: themePick, title: t("choose_theme"), onClose: () => setThemePick(false) }, [{ id: "light", label: t("light") }, { id: "dark", label: t("dark") }, { id: "system", label: t("adapt_system") }].map((it) => /* @__PURE__ */ React.createElement("button", { key: it.id, type: "button", className: `acc-pick-item ${themeCur === it.id ? "on" : ""}`, onClick: () => applyThemeMode(it.id) }, /* @__PURE__ */ React.createElement("span", null, it.label), themeCur === it.id && /* @__PURE__ */ React.createElement("span", { style: { marginInlineStart: "auto" } }, "\u2713")))), /* @__PURE__ */ React.createElement("main", { id: "app-scroll", className: "app-main max-w-screen-2xl mx-auto w-full" }, !(isDownloads || route === "/settings" || route === "/search-log" || accOpen || isDetail || route.startsWith("/search") || route === "/you" || route === "/music" || route.startsWith("/you-") || route === "/movies" || route === "/songs" || route === "/favorites" || route.startsWith("/lvideo/") || route.startsWith("/movie/")) && /* @__PURE__ */ React.createElement(TopNav, { nav, isDetail, onOpenAccount: () => setAccOpen(true), route, photo: profile && profile.photo }), /* @__PURE__ */ React.createElement("div", { className: "app-scroll-fill" }, page)), !hideMini && /* @__PURE__ */ React.createElement(MiniPlayer, { track, playing, progress, duration, onToggle: togglePlay, onClose: closeP, onPrev: playPrev, onNext: playNext, onSeek: seekTo, onOpen: () => nav("/now-playing"), isFav: isSongFav, onFav: toggleSongFav }), !(isDownloads || route === "/settings" || route === "/search-log" || accOpen || route.startsWith("/you-project") || route === "/you-publish" || route === "/you-projects") && /* @__PURE__ */ React.createElement(BottomNav, { route, nav }), offSheet && /* @__PURE__ */ React.createElement(FullOfflinePage, { onRetry: () => { probeOnline().then((ok) => setOffSheet(!ok)); }, onSendNotice: sendNetNotice, onOpenAccount: () => setAccOpen(true), onEnterOffline: () => { offHold.current = true; setOffSheet(false); } }));
+    return /* @__PURE__ */ React.createElement("div", { className: "app-shell", key: lang }, /* @__PURE__ */ React.createElement(AccountHub, { open: accOpen, onClose: () => setAccOpen(false), nav, theme, setTheme, profile, setProfile, lang, night, setNight, style2 }), /* @__PURE__ */ React.createElement(AccPick, { open: themePick, title: t("choose_theme"), onClose: () => setThemePick(false) }, [{ id: "light", label: t("light") }, { id: "dark", label: t("dark") }, { id: "system", label: t("adapt_system") }].map((it) => /* @__PURE__ */ React.createElement("button", { key: it.id, type: "button", className: `acc-pick-item ${themeCur === it.id ? "on" : ""}`, onClick: () => applyThemeMode(it.id) }, /* @__PURE__ */ React.createElement("span", null, it.label), themeCur === it.id && /* @__PURE__ */ React.createElement("span", { style: { marginInlineStart: "auto" } }, "\u2713")))), /* @__PURE__ */ React.createElement("main", { id: "app-scroll", className: "app-main max-w-screen-2xl mx-auto w-full" }, !(isDownloads || route === "/settings" || route === "/search-log" || accOpen || isDetail || route.startsWith("/search") || route === "/you" || route === "/music" || route.startsWith("/you-") || route === "/movies" || route === "/songs" || route === "/favorites" || route.startsWith("/lvideo/") || route.startsWith("/movie/")) && /* @__PURE__ */ React.createElement(TopNav, { nav, isDetail, onOpenAccount: () => setAccOpen(true), route, photo: profile && profile.photo }), /* @__PURE__ */ React.createElement("div", { className: "app-scroll-fill" }, page)), !hideMini && /* @__PURE__ */ React.createElement(MiniPlayer, { track, playing, progress, duration, onToggle: togglePlay, onClose: closeP, onPrev: playPrev, onNext: playNext, onSeek: seekTo, onOpen: () => nav("/now-playing"), isFav: isSongFav, onFav: toggleSongFav }), !(isDownloads || route === "/now-playing" || route === "/equalizer" || route === "/settings" || route === "/search-log" || accOpen || route.startsWith("/you-project") || route === "/you-publish" || route === "/you-projects") && /* @__PURE__ */ React.createElement(BottomNav, { route, nav }), offSheet && /* @__PURE__ */ React.createElement(FullOfflinePage, { onRetry: () => { probeOnline().then((ok) => setOffSheet(!ok)); }, onSendNotice: sendNetNotice, onOpenAccount: () => setAccOpen(true), onEnterOffline: () => { offHold.current = true; setOffSheet(false); } }));
   }
   class ErrorBoundary extends React.Component {
     constructor(p) {
