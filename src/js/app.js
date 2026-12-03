@@ -127,6 +127,15 @@
     }
   };
   const STORE_LOGO_SRC = "res/icons/icon-source.png";
+  const APP_VERSION = "2.0 (87)";
+  const PREF_DEFAULTS = { accent: "green", fontScale: 100, reduceMotion: false, hideNavLabels: false, haptics: false, startPage: "/", offlineNotice: true, saveHistory: true, speed: 1, balance: 0, mono: false, limiter: false, mediaSession: true, keepAwake: false };
+  let _prefs = { ...PREF_DEFAULTS };
+  const loadPrefs = () => {
+    let v = getS("apk_prefs", {});
+    if (!v || typeof v !== "object") v = {};
+    _prefs = { ...PREF_DEFAULTS, ...v };
+    return _prefs;
+  };
   const slimApp = (a) => !a ? null : { trackId: a.trackId, trackName: a.trackName || "", artistName: a.artistName || "", artworkUrl100: a.artworkUrl100 || a.artworkUrl60 || "", artworkUrl512: a.artworkUrl512 || a.artworkUrl100 || "", averageUserRating: a.averageUserRating, formattedPrice: a.formattedPrice, primaryGenreName: a.primaryGenreName || "", fileSizeBytes: a.fileSizeBytes, screenshotUrls: (a.screenshotUrls || []).slice(0, 1) };
   const slimSong = (s) => !s ? null : { trackId: s.trackId, trackName: s.trackName || "", artistName: s.artistName || "", artworkUrl100: s.artworkUrl100 || s.artworkUrl60 || "", previewUrl: s.previewUrl || "", duration: s.duration || 0 };
   const loadFavs = () => {
@@ -759,7 +768,7 @@
   };
   const pushSearchHist = (term, type = "apps") => {
     const t2 = String(term || "").trim();
-    if (!t2) return;
+    if (!t2 || _prefs.saveHistory === false) return;
     const prev = getS("apk_search_log", []);
     const id = type + "|" + t2.toLowerCase();
     const next = [{ id, term: t2, type, ts: Date.now() }, ...prev.filter((x) => x && x.id !== id)].slice(0, 100);
@@ -925,7 +934,7 @@
       x: /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("line", { x1: "18", y1: "6", x2: "6", y2: "18" }), /* @__PURE__ */ React.createElement("line", { x1: "6", y1: "6", x2: "18", y2: "18" })),
       left: /* @__PURE__ */ React.createElement("polyline", { points: "15 18 9 12 15 6" }),
       play: /* @__PURE__ */ React.createElement("polygon", { points: "5 3 19 12 5 21 5 3" }),
-      pause: /* @__PURE__ */ React.createElement("g", { fill: "currentColor", stroke: "none" }, /* @__PURE__ */ React.createElement("path", { d: "M23,7H9C7.9,7,7,7.9,7,9v14c0,1.1,0.9,2,2,2h14c1.1,0,2-0.9,2-2V9C25,7.9,24.1,7,23,7z M23,23H9V9h14V23z" }), /* @__PURE__ */ React.createElement("path", { d: "M23,7H9C7.9,7,7,7.9,7,9v14c0,1.1,0.9,2,2,2h14c1.1,0,2-0.9,2-2V9C25,7.9,24.1,7,23,7z" })),
+      pause: /* @__PURE__ */ React.createElement("g", { fill: "currentColor", stroke: "none" }, /* @__PURE__ */ React.createElement("rect", { x: 8, y: 7, width: 5.5, height: 18, rx: 1.8 }), /* @__PURE__ */ React.createElement("rect", { x: 18.5, y: 7, width: 5.5, height: 18, rx: 1.8 })),
       dl: /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("path", { d: "M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" }), /* @__PURE__ */ React.createElement("polyline", { points: "7 10 12 15 17 10" }), /* @__PURE__ */ React.createElement("line", { x1: "12", y1: "15", x2: "12", y2: "3" })),
       gear: /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("circle", { cx: "12", cy: "12", r: "3" }), /* @__PURE__ */ React.createElement("path", { d: "M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z" })),
       hist: /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("path", { d: "M3 3v5h5" }), /* @__PURE__ */ React.createElement("path", { d: "M3.05 13A9 9 0 106 5.3L3 8" }), /* @__PURE__ */ React.createElement("path", { d: "M12 7v5l4 2" })),
@@ -1212,7 +1221,7 @@ const TopNav = ({ nav, isDetail, onOpenAccount, route, photo }) => {
           React.createElement("svg", { xmlns: "http://www.w3.org/2000/svg", width: "42", height: "42", viewBox: "0 0 24 24", fill: "currentColor", style: { marginBottom: 8 } },
             React.createElement("path", { d: "M9,21c0,0.5 0.4,1 1,1h4c0.6,0 1,-0.5 1,-1v-1L9,20v1zM12,2C8.1,2 5,5.1 5,9c0,2.4 1.2,4.5 3,5.7L8,17c0,0.5 0.4,1 1,1h6c0.6,0 1,-0.5 1,-1v-2.3c1.8,-1.3 3,-3.4 3,-5.7 0,-3.9 -3.1,-7 -7,-7z" })
           ),
-          React.createElement("div", { style: { fontWeight: 700, fontSize: 18 } }, "ما الجديد")
+          React.createElement("div", { style: { fontWeight: 700, fontSize: 18 } }, _lang === "ar" ? "ما الجديد" : "What's new")
         ),
         React.createElement("div", { style: { padding: 20, overflowY: "auto", whiteSpace: "pre-wrap", fontSize: 15, lineHeight: 1.6, color: "hsl(var(--fg))" } }, text || "جار التحميل...")
       )
@@ -1264,7 +1273,7 @@ const TopNav = ({ nav, isDetail, onOpenAccount, route, photo }) => {
           React.createElement("div", { style: { width: "40px", display: "flex", justifyContent: "center" } }, 
             React.createElement("svg", { viewBox: "0 0 24 24", width: "24", height: "24", fill: "currentColor" }, React.createElement("path", { d: "M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z" }))
           ),
-          menuOpen && React.createElement("span", { style: { fontSize: "15px", fontWeight: 600, whiteSpace: "nowrap" } }, "القائمة")
+          menuOpen && React.createElement("span", { style: { fontSize: "15px", fontWeight: 600, whiteSpace: "nowrap" } }, _lang === "ar" ? "القائمة" : "Menu")
         ),
         items.map((it) => {
           const a = it.root ? route === "/" : route.startsWith(it.p) || it.p === "/movies" && route === "/songs";
@@ -1289,7 +1298,7 @@ const TopNav = ({ nav, isDetail, onOpenAccount, route, photo }) => {
               React.createElement("path", { d: "M9,21c0,0.5 0.4,1 1,1h4c0.6,0 1,-0.5 1,-1v-1L9,20v1zM12,2C8.1,2 5,5.1 5,9c0,2.4 1.2,4.5 3,5.7L8,17c0,0.5 0.4,1 1,1h6c0.6,0 1,-0.5 1,-1v-2.3c1.8,-1.3 3,-3.4 3,-5.7 0,-3.9 -3.1,-7 -7,-7z" })
             )
           ),
-          React.createElement("span", { style: { fontSize: "15px", fontWeight: 600, whiteSpace: "nowrap" } }, "ما الجديد")
+          React.createElement("span", { style: { fontSize: "15px", fontWeight: 600, whiteSpace: "nowrap" } }, _lang === "ar" ? "ما الجديد" : "What's new")
         )
       , React.createElement(WhatsNewModal, { open: whatsNewOpen, onClose: () => setWhatsNewOpen(false) }));
     }
@@ -3940,10 +3949,35 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
     return React.createElement(ProjectPage, { route: "/you-project/" + id + "/edit", nav });
   };
   const SettingsSpinner = () => /* @__PURE__ */ React.createElement("div", { className: "set-spin-screen", role: "status", "aria-label": "loading" }, /* @__PURE__ */ React.createElement("svg", { className: "set-spin", xmlns: "http://www.w3.org/2000/svg", viewBox: "0 0 50 50", width: "36", height: "36", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("g", { className: "set-spin-rotor" }, /* @__PURE__ */ React.createElement("circle", { className: "set-spin-arc", cx: "25", cy: "25", r: "20", fill: "none", stroke: "#0B57D0", strokeWidth: "4", strokeMiterlimit: "10", strokeLinecap: "round" }))));
-  const Settings = ({ selStore, setSelStore, style2, setStyle2, setExpMode, lang, setLang, night, setNight, nav, countryCode, setCountry }) => {
+  const Settings = ({ selStore, setSelStore, style2, setStyle2, setExpMode, lang, setLang, night, setNight, nav, countryCode, setCountry, prefs, setPref, resetPrefs, theme, applyThemeMode, sleep, setSleep }) => {
+    const h = React.createElement;
+    const ar = lang === "ar";
+    const L = (a, e) => (ar ? a : e);
     const [apiOpen, setApiOpen] = useState(false);
     const [regionOpen, setRegionOpen] = useState(false);
     const [regionQ, setRegionQ] = useState("");
+    const [toast, setToast] = useState("");
+    const [usage, setUsage] = useState(null);
+    const [now, setNow] = useState(() => Date.now());
+    const toastT = useRef(0);
+    const fileRef = useRef(null);
+    const say = (m) => {
+      setToast(m);
+      clearTimeout(toastT.current);
+      toastT.current = setTimeout(() => setToast(""), 2800);
+    };
+    useEffect(() => () => clearTimeout(toastT.current), []);
+    useEffect(() => {
+      try {
+        if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then((e) => setUsage(e && e.usage != null ? e.usage : null)).catch(() => {});
+      } catch (e) {}
+    }, []);
+    useEffect(() => {
+      if (!sleep.end) return;
+      const id = setInterval(() => setNow(Date.now()), 15000);
+      setNow(Date.now());
+      return () => clearInterval(id);
+    }, [sleep.end]);
     const pickRegion = (c) => {
       setS("apk_country", c);
       setCountry(c);
@@ -3957,18 +3991,149 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
       setS("apk_store", n);
       setApiOpen(false);
     };
-    return /* @__PURE__ */ React.createElement("div", { className: "page-cover play-wrap" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2 px-3 pt-3 pb-2" }, /* @__PURE__ */ React.createElement("button", { type: "button", className: "nav-chip", onClick: () => window.history.back(), "aria-label": t("back") }, /* @__PURE__ */ React.createElement(Icon, { name: "left", className: "w-5 h-5" })), /* @__PURE__ */ React.createElement("h1", { className: "text-xl font-bold flex-1" }, t("settings_title"))), /* @__PURE__ */ React.createElement("div", { className: "play-seg-row", style: { paddingTop: 8 } }, /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setLang("ar"), className: `play-seg ${lang === "ar" ? "on" : ""}` }, t("lang_ar")), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setLang("en"), className: `play-seg ${lang === "en" ? "on" : ""}` }, t("lang_en"))), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setApiOpen(true), className: "settings-box", style: { width: "calc(100% - 28px)", border: "none", display: "flex", alignItems: "center", gap: 12, textAlign: "inherit", fontFamily: "inherit", cursor: "pointer" } }, /* @__PURE__ */ React.createElement("span", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("span", { className: "block text-sm font-semibold" }, "API Search Apps"), /* @__PURE__ */ React.createElement("span", { className: "block text-xs mt-0.5", style: { opacity: 0.7 } }, t("api_search_app_desc"))), /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold" }, storeLabel(STORE_CONFIGS[selStore]))), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setRegionOpen(true), className: "settings-box", style: { width: "calc(100% - 28px)", border: "none", display: "flex", alignItems: "center", gap: 12, textAlign: "inherit", fontFamily: "inherit", cursor: "pointer" } }, /* @__PURE__ */ React.createElement("span", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("span", { className: "block text-sm font-semibold" }, t("store_country"))), /* @__PURE__ */ React.createElement("span", { className: "text-xs font-bold" }, countryLabel(countryCode, lang === "ar"))), /* @__PURE__ */ React.createElement("div", { className: "settings-box", style: { display: "flex", alignItems: "center", gap: 12 } }, /* @__PURE__ */ React.createElement("div", { className: "min-w-0", style: { flex: 1 } }, /* @__PURE__ */ React.createElement("p", { className: "text-sm font-medium" }, t("style2")), /* @__PURE__ */ React.createElement("p", { className: "text-xs mt-0.5", style: { opacity: 0.7 } }, t("style2_desc"))), /* @__PURE__ */ React.createElement("button", { type: "button", className: "sw", "aria-checked": style2 ? "true" : "false", onClick: () => {
-      const n = !style2;
-      setStyle2(n);
-      setExpMode(!n);
-      setNight(!n);
-    }, "aria-label": t("style2") })), /* @__PURE__ */ React.createElement("button", { type: "button", className: "settings-box", style: { width: "calc(100% - 28px)", border: "none", textAlign: "inherit", fontFamily: "inherit", cursor: "pointer", color: "#eee" }, onClick: () => {
-      if (window.confirm(t("reset_confirm"))) wipeStore();
-    } }, /* @__PURE__ */ React.createElement("span", { className: "block text-sm font-semibold" }, t("reset_data")), /* @__PURE__ */ React.createElement("span", { className: "block text-xs mt-0.5", style: { opacity: 0.7 } }, t("reset_data_desc"))), /* @__PURE__ */ React.createElement(AccPick, { open: regionOpen, title: t("store_country"), onClose: () => { setRegionOpen(false); setRegionQ(""); } }, /* @__PURE__ */ React.createElement("input", { value: regionQ, onChange: (e) => setRegionQ(e.target.value), placeholder: lang === "ar" ? "بحث عن بلد" : "Search country", style: { display: "block", width: "calc(100% - 24px)", height: 42, margin: "0 12px 8px", borderRadius: 12, border: "1px solid rgba(255,255,255,.14)", background: "rgba(255,255,255,.07)", color: "#eee", padding: "0 12px", fontSize: ".92rem", fontFamily: "inherit", outline: "none" } }), WORLD_COUNTRIES.filter((x) => { const k = regionQ.trim().toLowerCase(); return !k || x.ar.includes(regionQ.trim()) || x.en.toLowerCase().includes(k) || x.c.includes(k); }).map((x) => /* @__PURE__ */ React.createElement("button", { key: x.c, type: "button", className: `acc-pick-item ${countryCode === x.c ? "on" : ""}`, onClick: () => pickRegion(x.c) }, /* @__PURE__ */ React.createElement("span", { style: { flex: 1, textAlign: "inherit" } }, lang === "ar" ? x.ar : x.en), countryCode === x.c && /* @__PURE__ */ React.createElement("span", null, "\u2713")))), /* @__PURE__ */ React.createElement(AccPick, { open: apiOpen, title: "API Search Apps", onClose: () => setApiOpen(false) }, INSTALL_SOURCE_IDS.map((id) => {
-      const cfg = STORE_CONFIGS[id];
-      const on = selStore === id;
-      return /* @__PURE__ */ React.createElement("button", { key: id, type: "button", className: `acc-pick-item ${on ? "on" : ""}`, onClick: () => pickSrc(id) }, /* @__PURE__ */ React.createElement("span", { className: "w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0" }, /* @__PURE__ */ React.createElement(BrandIcon, { name: cfg.icon })), /* @__PURE__ */ React.createElement("span", { style: { flex: 1, textAlign: "inherit" } }, /* @__PURE__ */ React.createElement("span", { style: { display: "block" } }, storeLabel(cfg)), cfg.kind === "direct" && /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: ".72rem", opacity: 0.65, fontWeight: 400 } }, t("store_direct_hint"))), on && /* @__PURE__ */ React.createElement("span", null, "\u2713"));
-    })));
+    const fmtMB = (b) => b == null ? "-" : b < 1048576 ? Math.max(1, Math.round(b / 1024)) + " KB" : (b / 1048576).toFixed(1) + " MB";
+    // ---------- small builders ----------
+    const sec = (key, title, rows) => h(React.Fragment, { key }, h("h2", { className: "set-sec-title" }, title), h("div", { className: "set-card" }, rows));
+    const row = (key, title, desc, value, onClick, danger) => {
+      const inner = [h("span", { key: "m", className: "set-row-main" }, h("span", { className: "set-row-t" }, title), desc ? h("span", { className: "set-row-d" }, desc) : null), value != null ? h("span", { key: "v", className: "set-row-v" }, value) : null];
+      return onClick ? h("button", { key, type: "button", className: "set-row" + (danger ? " danger" : ""), onClick }, inner) : h("div", { key, className: "set-row" }, inner);
+    };
+    const sw = (key, title, desc, on, onChange) => h("div", { key, className: "set-row" }, h("span", { className: "set-row-main" }, h("span", { className: "set-row-t" }, title), desc ? h("span", { className: "set-row-d" }, desc) : null), h("button", { type: "button", role: "switch", className: "sw", "aria-checked": on ? "true" : "false", "aria-label": title, onClick: () => onChange(!on) }));
+    const chips = (key, title, desc, value, opts, onPick) => h("div", { key, className: "set-block" }, h("span", { className: "set-row-t" }, title), desc ? h("span", { className: "set-row-d" }, desc) : null, h("div", { className: "set-chips" }, opts.map((o) => h("button", { key: String(o.v), type: "button", className: "set-chip" + (String(value) === String(o.v) ? " on" : ""), onClick: () => onPick(o.v) }, o.l))));
+    const range = (key, title, desc, value, min, max, step, fmt, onChange) => h("div", { key, className: "set-block" }, h("span", { className: "set-row-t" }, title), desc ? h("span", { className: "set-row-d" }, desc) : null, h("div", { className: "set-range" }, h("input", { type: "range", min, max, step, value, onChange: (e) => onChange(Number(e.target.value)), "aria-label": title }), h("output", null, fmt(value))));
+    // ---------- actions ----------
+    const clearSearch = () => {
+      setS("apk_search_log", []);
+      setS("apk_search_history", []);
+      say(L("تم مسح سجل البحث", "Search history cleared"));
+    };
+    const clearFavs = () => {
+      if (!window.confirm(L("حذف كل المفضلات (التطبيقات والموسيقا والأفلام)؟", "Delete all favorites (apps, songs, movies)?"))) return;
+      setS("apk_favorites", []);
+      setS("apk_song_favs", []);
+      setS("apk_movie_favs", []);
+      say(L("تم حذف المفضلات", "Favorites deleted"));
+      setTimeout(() => location.reload(), 500);
+    };
+    const refreshApp = async () => {
+      if (navigator.onLine === false) { say(L("يلزم اتصال بالإنترنت", "Internet connection required")); return; }
+      if (!window.confirm(L("سيتم مسح ملفات الكاش وتحميل أحدث نسخة من التطبيق. يلزم اتصال بالإنترنت. متابعة؟", "This clears cached files and loads the latest app files. Internet required. Continue?"))) return;
+      try {
+        if (navigator.serviceWorker) { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map((r) => r.unregister())); }
+        if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); }
+      } catch (e) {}
+      location.reload();
+    };
+    const checkUpdate = async () => {
+      try {
+        const r = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+        if (r) { await r.update(); say(L("تم التحقق من التحديثات", "Checked for updates")); } else say(L("لا يوجد Service Worker نشط", "No active service worker"));
+      } catch (e) { say(L("تعذر التحقق الآن", "Could not check right now")); }
+    };
+    const exportData = () => {
+      try {
+        const out = { app: "APKDroid", version: APP_VERSION, exported: new Date().toISOString(), data: {} };
+        listS("apk_").forEach((k) => {
+          const v = getS(k);
+          if (v && typeof v === "object" && !Array.isArray(v) && "ts" in v && "data" in v) return;
+          out.data[k] = v;
+        });
+        const blob = new Blob([JSON.stringify(out)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "apkdroid-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        say(L("تم تصدير النسخة الاحتياطية", "Backup exported"));
+      } catch (e) { say(L("فشل التصدير", "Export failed")); }
+    };
+    const importData = (file) => {
+      if (!file) return;
+      const fr = new FileReader();
+      fr.onload = () => {
+        try {
+          const j = JSON.parse(String(fr.result || "{}"));
+          const d = j && j.app === "APKDroid" && j.data && typeof j.data === "object" ? j.data : null;
+          if (!d) throw new Error("bad");
+          let n = 0;
+          Object.keys(d).forEach((k) => { if (k.indexOf("apk_") === 0) { setS(k, d[k]); n++; } });
+          say(L("تم استيراد " + n + " عنصر، سيُعاد تشغيل التطبيق", "Imported " + n + " items, restarting"));
+          setTimeout(() => location.reload(), 900);
+        } catch (e) { say(L("الملف غير صالح", "Invalid backup file")); }
+      };
+      fr.onerror = () => say(L("تعذرت قراءة الملف", "Could not read file"));
+      fr.readAsText(file);
+    };
+    const sleepLeft = sleep.eot ? L("حتى نهاية الأغنية", "Until the track ends") : sleep.end ? L("متبقي ", "Left: ") + Math.max(1, Math.ceil((sleep.end - now) / 60000)) + L(" د", " min") : L("متوقف", "Off");
+    const swatch = (id, color) => h("button", { key: id, type: "button", className: "set-swatch" + ((prefs.accent || "green") === id ? " on" : ""), style: { background: color }, "aria-label": id, onClick: () => setPref("accent", id) });
+    // ---------- sections ----------
+    const general = [
+      h("div", { key: "lang", className: "play-seg-row", style: { padding: "14px 14px 6px" } }, h("button", { type: "button", onClick: () => setLang("ar"), className: `play-seg ${lang === "ar" ? "on" : ""}` }, t("lang_ar")), h("button", { type: "button", onClick: () => setLang("en"), className: `play-seg ${lang === "en" ? "on" : ""}` }, t("lang_en"))),
+      row("api", "API Search Apps", t("api_search_app_desc"), storeLabel(STORE_CONFIGS[selStore]), () => setApiOpen(true)),
+      row("country", t("store_country"), null, countryLabel(countryCode, ar), () => setRegionOpen(true)),
+      chips("start", L("صفحة البداية", "Start page"), L("الصفحة التي يفتح عليها التطبيق", "The page the app opens on"), prefs.startPage || "/", [{ v: "/", l: L("التطبيقات", "Apps") }, { v: "/games", l: L("الألعاب", "Games") }, { v: "/movies", l: L("أفلام", "Movies") }, { v: "/favorites", l: L("المكتبة", "Library") }, { v: "/search", l: L("البحث", "Search") }], (v) => setPref("startPage", v))
+    ];
+    const look = [
+      h("div", { key: "s2", className: "set-row" }, h("span", { className: "set-row-main" }, h("span", { className: "set-row-t" }, t("style2")), h("span", { className: "set-row-d" }, t("style2_desc"))), h("button", { type: "button", className: "sw", role: "switch", "aria-checked": style2 ? "true" : "false", "aria-label": t("style2"), onClick: () => { const n = !style2; setStyle2(n); setExpMode(!n); setNight(!n); } })),
+      style2 ? chips("theme", L("السمة", "Theme"), null, theme, [{ v: "light", l: L("فاتح", "Light") }, { v: "dark", l: L("داكن", "Dark") }, { v: "system", l: L("حسب النظام", "System") }], (v) => applyThemeMode(v)) : null,
+      style2 ? sw("amoled", L("أسود كامل (AMOLED)", "True black (AMOLED)"), L("يوفر البطارية على شاشات AMOLED", "Saves battery on AMOLED screens"), !!night, (v) => { setNight(v); if (v) applyThemeMode("dark"); setNight(v); }) : null,
+      !style2 ? h("div", { key: "acc", className: "set-block" }, h("span", { className: "set-row-t" }, L("لون التمييز", "Accent color")), h("span", { className: "set-row-d" }, L("يغيّر لون الأزرار والمؤشرات في الستايل الأخضر", "Changes buttons and highlights in the green style")), h("div", { className: "set-swatches" }, swatch("green", "#00E676"), swatch("blue", "#2979FF"), swatch("purple", "#8E5CF7"), swatch("pink", "#EC407A"), swatch("orange", "#F57C00"), swatch("red", "#E53935"), swatch("teal", "#00ACC1"))) : null,
+      chips("font", L("حجم الخط", "Text size"), L("يكبّر أو يصغّر كل نصوص التطبيق", "Scales all text in the app"), prefs.fontScale || 100, [{ v: 87, l: L("صغير", "Small") }, { v: 100, l: L("عادي", "Default") }, { v: 112, l: L("كبير", "Large") }, { v: 125, l: L("كبير جداً", "Extra large") }], (v) => setPref("fontScale", Number(v))),
+      sw("motion", L("تقليل الحركات", "Reduce motion"), L("يوقف الانتقالات والتحريكات لأداء أسرع", "Turns off transitions and animations for speed"), !!prefs.reduceMotion, (v) => setPref("reduceMotion", v)),
+      sw("navlabels", L("إخفاء أسماء الشريط السفلي", "Hide bottom bar labels"), L("إظهار الأيقونات فقط", "Show icons only"), !!prefs.hideNavLabels, (v) => setPref("hideNavLabels", v)),
+      sw("haptics", L("اهتزاز عند اللمس", "Haptic feedback"), L("اهتزاز خفيف عند الضغط على الأزرار", "Light vibration on taps"), !!prefs.haptics, (v) => { setPref("haptics", v); if (v && navigator.vibrate) try { navigator.vibrate(12); } catch (e) {} })
+    ].filter(Boolean);
+    const player = [
+      chips("speed", L("سرعة التشغيل", "Playback speed"), null, prefs.speed || 1, [0.5, 0.75, 1, 1.25, 1.5, 2].map((v) => ({ v, l: v === 1 ? L("عادي", "Normal") : v + "x" })), (v) => setPref("speed", Number(v))),
+      h("div", { key: "sleep", className: "set-block" }, h("span", { className: "set-row-t" }, L("مؤقت النوم", "Sleep timer")), h("span", { className: "set-row-d" }, L("إيقاف الموسيقا تلقائياً: ", "Stop music automatically: ") + sleepLeft), h("div", { className: "set-chips" }, [[0, L("إيقاف", "Off")], [15, "15"], [30, "30"], [45, "45"], [60, "60"], [90, "90"], ["eot", L("نهاية الأغنية", "End of track")]].map((o) => { const on = o[0] === "eot" ? sleep.eot : o[0] === 0 ? !sleep.end && !sleep.eot : false; return h("button", { key: String(o[0]), type: "button", className: "set-chip" + (on ? " on" : ""), onClick: () => { setSleep(o[0]); say(o[0] === 0 ? L("تم إيقاف مؤقت النوم", "Sleep timer off") : L("تم ضبط مؤقت النوم", "Sleep timer set")); } }, o[1]); }))),
+      row("eq", L("المعادل والتأثيرات", "Equalizer & effects"), L("ضبط الترددات والأنماط الجاهزة", "Tune frequencies and presets"), null, () => nav("/equalizer")),
+      range("balance", L("توازن السماعتين", "Stereo balance"), L("يسار / يمين", "Left / Right"), prefs.balance || 0, -100, 100, 5, (v) => v === 0 ? L("وسط", "Center") : (v < 0 ? "L " : "R ") + Math.abs(v), (v) => setPref("balance", v)),
+      sw("mono", L("صوت أحادي (Mono)", "Mono audio"), L("دمج القناتين، مفيد لسماعة واحدة", "Mixes both channels, useful with one earbud"), !!prefs.mono, (v) => setPref("mono", v)),
+      sw("limiter", L("موازن شدة الصوت", "Loudness leveler"), L("يخفف الأصوات العالية فجأة ويمنع التشوه", "Tames sudden loud peaks and prevents distortion"), !!prefs.limiter, (v) => setPref("limiter", v)),
+      sw("mediasession", L("أزرار التحكم في الإشعارات وشاشة القفل", "Notification & lock-screen controls"), L("تشغيل/إيقاف/التالي من خارج التطبيق", "Play, pause and skip from outside the app"), prefs.mediaSession !== false, (v) => setPref("mediaSession", v)),
+      sw("awake", L("إبقاء الشاشة مضاءة", "Keep screen on"), L("أثناء تشغيل الموسيقا في صفحة التشغيل الآن", "While music plays on the Now Playing page"), !!prefs.keepAwake, (v) => setPref("keepAwake", v))
+    ];
+    const privacy = [
+      sw("hist", L("حفظ سجل البحث", "Save search history"), L("عند الإيقاف لا يُسجَّل أي بحث جديد", "When off, new searches are not recorded"), prefs.saveHistory !== false, (v) => setPref("saveHistory", v)),
+      row("log", L("سجل البحث", "Search history"), L("عرض وإدارة عمليات البحث السابقة", "View and manage past searches"), null, () => nav("/search-log")),
+      row("clrlog", L("مسح سجل البحث", "Clear search history"), null, null, clearSearch),
+      sw("offline", L("إشعار انقطاع الإنترنت", "Offline notice"), L("إظهار شاشة عدم الاتصال عند غياب الشبكة", "Show the offline screen when there is no network"), prefs.offlineNotice !== false, (v) => setPref("offlineNotice", v)),
+      row("dl", L("إدارة التنزيلات", "Manage downloads"), null, null, () => nav("/downloads"))
+    ];
+    const data = [
+      row("usage", L("المساحة المستخدمة", "Storage used"), L("بيانات التطبيق والكاش على هذا الجهاز", "App data and cache on this device"), fmtMB(usage)),
+      row("export", L("تصدير نسخة احتياطية", "Export backup"), L("يحفظ المفضلات والإعدادات والسجل في ملف", "Saves favorites, settings and history to a file"), null, exportData),
+      row("import", L("استيراد نسخة احتياطية", "Import backup"), L("استعادة البيانات من ملف سابق", "Restore data from a previous file"), null, () => fileRef.current && fileRef.current.click()),
+      row("refresh", L("تحديث ملفات التطبيق", "Refresh app files"), L("مسح الكاش وتحميل أحدث نسخة", "Clear cache and load the latest version"), null, refreshApp),
+      row("clrfav", L("حذف المفضلات", "Delete favorites"), null, null, clearFavs, true),
+      row("rstset", L("إعادة ضبط الإعدادات فقط", "Reset settings only"), L("يبقي المفضلات والتنزيلات كما هي", "Keeps favorites and downloads"), null, () => { if (window.confirm(L("إعادة ضبط كل الإعدادات الإضافية؟", "Reset all extra settings?"))) { resetPrefs(); say(L("تمت إعادة الضبط", "Settings reset")); } }),
+      row("reset", t("reset_data"), t("reset_data_desc"), null, () => { if (window.confirm(t("reset_confirm"))) wipeStore(); }, true)
+    ];
+    const about = [
+      row("ver", L("الإصدار", "Version"), null, "APKDroid " + APP_VERSION),
+      row("upd", L("التحقق من التحديثات", "Check for updates"), null, null, checkUpdate)
+    ];
+    return h("div", { className: "page-cover play-wrap" }, h("div", { className: "set-page" },
+      h("div", { className: "set-head" }, h("button", { type: "button", className: "nav-chip", onClick: () => window.history.back(), "aria-label": t("back") }, h(Icon, { name: "left", className: "w-5 h-5" })), h("h1", { className: "text-xl font-bold flex-1" }, t("settings_title"))),
+      sec("g", L("عام", "General"), general),
+      sec("a", L("المظهر", "Appearance"), look),
+      sec("p", L("المشغل والصوت", "Player & audio"), player),
+      sec("pr", L("البحث والخصوصية", "Search & privacy"), privacy),
+      sec("d", L("البيانات والتخزين", "Data & storage"), data),
+      sec("ab", L("حول التطبيق", "About"), about),
+      h("input", { ref: fileRef, type: "file", accept: "application/json,.json", style: { display: "none" }, onChange: (e) => { importData(e.target.files && e.target.files[0]); e.target.value = ""; } }),
+      h("p", { className: "set-foot" }, "APKDroid"),
+      toast ? h("div", { className: "set-toast", role: "status" }, toast) : null,
+      h(AccPick, { open: regionOpen, title: t("store_country"), onClose: () => { setRegionOpen(false); setRegionQ(""); } }, h("input", { value: regionQ, onChange: (e) => setRegionQ(e.target.value), placeholder: ar ? "بحث عن بلد" : "Search country", style: { display: "block", width: "calc(100% - 24px)", height: 42, margin: "0 12px 8px", borderRadius: 12, border: "1px solid rgba(255,255,255,.14)", background: "rgba(255,255,255,.07)", color: "#eee", padding: "0 12px", fontSize: ".92rem", fontFamily: "inherit", outline: "none" } }), WORLD_COUNTRIES.filter((x) => { const k = regionQ.trim().toLowerCase(); return !k || x.ar.includes(regionQ.trim()) || x.en.toLowerCase().includes(k) || x.c.includes(k); }).map((x) => h("button", { key: x.c, type: "button", className: `acc-pick-item ${countryCode === x.c ? "on" : ""}`, onClick: () => pickRegion(x.c) }, h("span", { style: { flex: 1, textAlign: "inherit" } }, ar ? x.ar : x.en), countryCode === x.c && h("span", null, "✓")))),
+      h(AccPick, { open: apiOpen, title: "API Search Apps", onClose: () => setApiOpen(false) }, INSTALL_SOURCE_IDS.map((id) => {
+        const cfg = STORE_CONFIGS[id];
+        const on = selStore === id;
+        return h("button", { key: id, type: "button", className: `acc-pick-item ${on ? "on" : ""}`, onClick: () => pickSrc(id) }, h("span", { className: "w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0" }, h(BrandIcon, { name: cfg.icon })), h("span", { style: { flex: 1, textAlign: "inherit" } }, h("span", { style: { display: "block" } }, storeLabel(cfg)), cfg.kind === "direct" && h("span", { style: { display: "block", fontSize: ".72rem", opacity: 0.65, fontWeight: 400 } }, t("store_direct_hint"))), on && h("span", null, "✓"));
+      }))
+    ));
   };
   const Category = ({ genre, open }) => {
     const decoded = decodeURIComponent(genre || "");
@@ -5137,6 +5302,25 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
     const [theme, setThemeS] = useState(() => getS("apk_theme", "light"));
     const [country2, setCountry] = useState(() => getS("apk_country", "us"));
     const [lang, setLangS] = useState(() => getS("apk_lang", "ar"));
+    const [prefs, setPrefsS] = useState(() => loadPrefs());
+    const prefsRef = useRef(prefs);
+    prefsRef.current = prefs;
+    const setPref = (k, v) => setPrefsS((p) => {
+      const n = { ...p, [k]: v };
+      _prefs = n;
+      setS("apk_prefs", n);
+      return n;
+    });
+    const resetPrefs = () => {
+      _prefs = { ...PREF_DEFAULTS };
+      setS("apk_prefs", _prefs);
+      setPrefsS(_prefs);
+    };
+    const [sleep, setSleepS] = useState({ end: 0, eot: false });
+    const sleepRef = useRef(sleep);
+    sleepRef.current = sleep;
+    const setSleep = (m) => setSleepS(m === "eot" ? { end: 0, eot: true } : m ? { end: Date.now() + m * 60000, eot: false } : { end: 0, eot: false });
+    const [audioVer, setAudioVer] = useState(0);
     const [favs, setFavs] = useState(() => loadFavs());
     const [songFavs, setSongFavs] = useState(() => loadSongFavs());
     const [style2, setStyle2S] = useState(() => !!getS("apk_style2", false));
@@ -5219,6 +5403,9 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
     const ctxRef = useRef(null);
     const filtersRef = useRef(null);
     const gainRef = useRef(null);
+    const panRef = useRef(null);
+    const compRef = useRef(null);
+    const actRef = useRef({});
     const sourceRef = useRef(null);
     const wiredRef = useRef(false);
     const queueRef = useRef([]);
@@ -5231,14 +5418,14 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
       let stop = false;
       const run = () => {
         probeOnline().then((ok) => {
-          if (!stop && !ok && !offHold.current) setOffSheet(true);
+          if (!stop && !ok && !offHold.current && prefsRef.current.offlineNotice !== false) setOffSheet(true);
           if (!stop && ok) setOffSheet(false);
         });
       };
       run();
       const onOff = () => {
         offHold.current = false;
-        setOffSheet(true);
+        if (prefsRef.current.offlineNotice !== false) setOffSheet(true);
       };
       const onOn = () => {
         offHold.current = false;
@@ -5353,6 +5540,22 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
       setS("apk_onboard_done", true);
       setOnboardDone(true);
     };
+    const applyFx = () => {
+      const p = prefsRef.current;
+      try {
+        if (panRef.current) panRef.current.pan.value = Math.max(-1, Math.min(1, (p.balance || 0) / 100));
+        if (gainRef.current) {
+          gainRef.current.channelCount = p.mono ? 1 : 2;
+          gainRef.current.channelCountMode = p.mono ? "explicit" : "max";
+          gainRef.current.channelInterpretation = "speakers";
+        }
+        const c = compRef.current;
+        if (c) {
+          if (p.limiter) { c.threshold.value = -18; c.knee.value = 12; c.ratio.value = 8; c.attack.value = 0.003; c.release.value = 0.25; }
+          else { c.threshold.value = 0; c.knee.value = 0; c.ratio.value = 1; }
+        }
+      } catch (e) {}
+    };
     const ensureAudioGraph = (el) => {
       try {
         if (!ctxRef.current) {
@@ -5373,7 +5576,18 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
           gainRef.current = gain;
           for (let i = 1; i < filters.length; i++) filters[i - 1].connect(filters[i]);
           filters[filters.length - 1].connect(gain);
-          gain.connect(ctxRef.current.destination);
+          let tail = gain;
+          if (ctxRef.current.createStereoPanner) {
+            panRef.current = ctxRef.current.createStereoPanner();
+            tail.connect(panRef.current);
+            tail = panRef.current;
+          }
+          if (ctxRef.current.createDynamicsCompressor) {
+            compRef.current = ctxRef.current.createDynamicsCompressor();
+            tail.connect(compRef.current);
+            tail = compRef.current;
+          }
+          tail.connect(ctxRef.current.destination);
         }
         if (ctxRef.current.state === "suspended") ctxRef.current.resume();
         try {
@@ -5388,6 +5602,8 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
           f.gain.value = eqRef.current.on ? eqRef.current.bands[i] || 0 : 0;
         });
         if (gainRef.current) gainRef.current.gain.value = eqRef.current.vol;
+        try { el.volume = 1; } catch (e) {}
+        applyFx();
         return true;
       } catch (err) {
         console.warn("Audio graph", err);
@@ -5404,6 +5620,49 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
       if (gainRef.current) gainRef.current.gain.value = volume;
     }, [volume]);
     useEffect(() => {
+      applyFx();
+    }, [prefs.balance, prefs.mono, prefs.limiter]);
+    useEffect(() => {
+      const r = document.documentElement;
+      r.setAttribute("data-accent", prefs.accent || "green");
+      r.style.fontSize = (prefs.fontScale || 100) + "%";
+      r.classList.toggle("reduce-motion", !!prefs.reduceMotion);
+      r.classList.toggle("nav-no-labels", !!prefs.hideNavLabels);
+    }, [prefs.accent, prefs.fontScale, prefs.reduceMotion, prefs.hideNavLabels]);
+    useEffect(() => {
+      if (!prefs.haptics || !navigator.vibrate) return;
+      const f = (e) => {
+        const el = e.target && e.target.closest && e.target.closest("button,a,[role=button],.sw");
+        if (el) { try { navigator.vibrate(10); } catch (x) {} }
+      };
+      document.addEventListener("click", f, true);
+      return () => document.removeEventListener("click", f, true);
+    }, [prefs.haptics]);
+    useEffect(() => {
+      const a = audio.current;
+      if (a) { try { a.playbackRate = prefs.speed || 1; } catch (e) {} }
+    }, [prefs.speed, audioVer]);
+    useEffect(() => {
+      const sp = prefsRef.current.startPage;
+      const hsh = location.hash.replace(/^#/, "");
+      if (sp && sp !== "/" && (hsh === "" || hsh === "/")) location.replace("#" + sp);
+    }, []);
+    useEffect(() => {
+      if (!sleep.end) return;
+      const id = setTimeout(() => {
+        try { if (audio.current) audio.current.pause(); } catch (e) {}
+        setPlaying(false);
+        setSleepS({ end: 0, eot: false });
+      }, Math.max(0, sleep.end - Date.now()));
+      return () => clearTimeout(id);
+    }, [sleep.end]);
+    useEffect(() => {
+      if (!prefs.keepAwake || !playing || route !== "/now-playing" || !navigator.wakeLock) return;
+      let lock = null, dead = false;
+      navigator.wakeLock.request("screen").then((l) => { if (dead) l.release().catch(() => {}); else lock = l; }).catch(() => {});
+      return () => { dead = true; if (lock) lock.release().catch(() => {}); };
+    }, [prefs.keepAwake, playing, route]);
+    useEffect(() => {
       const a = audio.current;
       if (!a) return;
       const onTime = () => {
@@ -5412,6 +5671,11 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
       };
       const onEnd = () => {
         setPlaying(false);
+        if (sleepRef.current.eot) {
+          sleepRef.current = { end: 0, eot: false };
+          setSleepS({ end: 0, eot: false });
+          return;
+        }
         const list = queueRef.current;
         const idx = qIdxRef.current;
         if (!list.length) return;
@@ -5430,7 +5694,7 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
         a.removeEventListener("ended", onEnd);
         a.removeEventListener("loadedmetadata", onTime);
       };
-    }, [track]);
+    }, [track, audioVer]);
     const setEqOn = (v) => {
       setEqOnS(v);
       setS("apk_eq_on", v);
@@ -5446,7 +5710,7 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
     const setVolume = (v) => {
       setVolumeS(v);
       setS("apk_volume", v);
-      if (audio.current && !gainRef.current) audio.current.volume = v;
+      if (audio.current && !wiredRef.current) audio.current.volume = v;
     };
     const toggle = (app) => {
       if (!app || app.trackId == null) return;
@@ -5489,9 +5753,11 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
       a.preload = "auto";
       a.volume = typeof volume === "number" ? volume : 1;
       a.crossOrigin = "anonymous";
+      try { a.defaultPlaybackRate = prefsRef.current.speed || 1; a.playbackRate = prefsRef.current.speed || 1; } catch (e) {}
       a.src = song.previewUrl;
       allAudioRef.current.push(a);
       audio.current = a;
+      setAudioVer((v) => v + 1);
       wiredRef.current = false;
       sourceRef.current = null;
       const start = () => {
@@ -5627,6 +5893,38 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
         setProgress(t2);
       }
     };
+    actRef.current = { prev: playPrev, next: playNext, seek: seekTo };
+    useEffect(() => {
+      if (!("mediaSession" in navigator)) return;
+      const ms = navigator.mediaSession;
+      try {
+        if (!prefs.mediaSession || !track) { ms.metadata = null; return; }
+        const art = track.artworkUrl512 || track.artworkUrl100 || track.artworkUrl60 || "";
+        ms.metadata = new MediaMetadata({ title: track.trackName || "", artist: track.artistName || "", album: track.collectionName || "APKDroid", artwork: art ? [{ src: art, sizes: "512x512" }] : [] });
+      } catch (e) {}
+    }, [track, prefs.mediaSession]);
+    useEffect(() => {
+      if (!("mediaSession" in navigator)) return;
+      try { navigator.mediaSession.playbackState = prefs.mediaSession && track ? (playing ? "playing" : "paused") : "none"; } catch (e) {}
+    }, [playing, track, prefs.mediaSession]);
+    useEffect(() => {
+      if (!("mediaSession" in navigator) || !navigator.mediaSession.setPositionState) return;
+      try { if (prefs.mediaSession && track && duration > 0 && isFinite(duration)) navigator.mediaSession.setPositionState({ duration, position: Math.min(progress, duration), playbackRate: prefs.speed || 1 }); } catch (e) {}
+    }, [duration, playing, track, prefs.mediaSession, prefs.speed]);
+    useEffect(() => {
+      if (!("mediaSession" in navigator)) return;
+      const ms = navigator.mediaSession;
+      const set = (n, f) => { try { ms.setActionHandler(n, f); } catch (e) {} };
+      if (!prefs.mediaSession) { ["play", "pause", "previoustrack", "nexttrack", "seekto", "seekbackward", "seekforward"].forEach((n) => set(n, null)); return; }
+      const cur = () => (audio.current ? audio.current.currentTime : 0);
+      set("play", () => { const a = audio.current; if (a) a.play().then(() => setPlaying(true)).catch(() => {}); });
+      set("pause", () => { const a = audio.current; if (a) { a.pause(); setPlaying(false); } });
+      set("previoustrack", () => actRef.current.prev && actRef.current.prev());
+      set("nexttrack", () => actRef.current.next && actRef.current.next());
+      set("seekto", (d) => { if (d && d.seekTime != null && actRef.current.seek) actRef.current.seek(d.seekTime); });
+      set("seekbackward", (d) => actRef.current.seek && actRef.current.seek(Math.max(0, cur() - ((d && d.seekOffset) || 10))));
+      set("seekforward", (d) => actRef.current.seek && actRef.current.seek(cur() + ((d && d.seekOffset) || 10)));
+    }, [prefs.mediaSession]);
     const closeP = () => {
       killAudio();
       audio.current = null;
@@ -5668,7 +5966,7 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
     else if (route.startsWith("/you-project/")) page = /* @__PURE__ */ React.createElement(ProjectGate, { route, nav });
     else if (route === "/now-playing") page = /* @__PURE__ */ React.createElement(NowPlaying, { repeat, shuffle, onRepeat: cycleRepeat, onShuffle: toggleShuffle, track, playing, progress, duration, onToggle: togglePlay, onPrev: playPrev, onNext: playNext, onSeek: seekTo, onFav: toggleSongFav, isFav: isSongFav, nav, eqOn, queue, qIdx, playAt, onArt: setTrackArt, onClearArt: clearTrackArt });
     else if (route === "/equalizer") page = /* @__PURE__ */ React.createElement(EqualizerPage, { eqOn, setEqOn, bands, setBand, volume, setVolume, nav, track });
-    else if (route === "/settings") page = /* @__PURE__ */ React.createElement(Settings, { selStore, setSelStore, style2, setStyle2, setExpMode, lang, setLang, night, setNight, nav, countryCode: country2, setCountry });
+    else if (route === "/settings") page = /* @__PURE__ */ React.createElement(Settings, { selStore, setSelStore, style2, setStyle2, setExpMode, lang, setLang, night, setNight, nav, countryCode: country2, setCountry, prefs, setPref, resetPrefs, theme, applyThemeMode, sleep, setSleep });
     else if (route.startsWith("/category/")) page = /* @__PURE__ */ React.createElement(Category, { genre: route.split("/")[2], open });
     else page = /* @__PURE__ */ React.createElement(Home, { nav, open, openInstall });
     const showS = !route.startsWith("/search") && !isDetail && route !== "/now-playing" && route !== "/equalizer" && !isDownloads;
