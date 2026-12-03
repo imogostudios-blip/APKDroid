@@ -1,4 +1,4 @@
-const CACHE = 'apkdroid-v48';
+const CACHE = 'apkdroid-v64';
 const APP_SHELL = [
   './',
   './index.html',
@@ -27,7 +27,6 @@ const APP_SHELL = [
   './res/icons/icon-source.png',
   './res/drawable/style1.png',
   './res/drawable/style2.png',
-  './res/drawable/error-contacted.png',
   './res/drawable/loading_logo.drty'
 ];
 
