@@ -1,4 +1,4 @@
-const CACHE = 'apkdroid-v64';
+const CACHE = 'apkdroid-v90';
 const APP_SHELL = [
   './',
   './index.html',
