@@ -128,8 +128,9 @@
   };
   const STORE_LOGO_SRC = "res/icons/icon-source.png";
   const APP_VERSION = "2.0 (87)";
-  const PREF_DEFAULTS = { accent: "green", fontScale: 100, reduceMotion: false, hideNavLabels: false, haptics: false, startPage: "/", offlineNotice: true, saveHistory: true, speed: 1, balance: 0, mono: false, limiter: false, mediaSession: true, keepAwake: false };
+  const PREF_DEFAULTS = { accent: "green", fontScale: 100, reduceMotion: false, hideNavLabels: false, haptics: false, startPage: "/", offlineNotice: true, lazyImages: false, saveHistory: true, speed: 1, balance: 0, mono: false, limiter: false, mediaSession: true, keepAwake: false };
   let _prefs = { ...PREF_DEFAULTS };
+  const imgLoading = (eager) => eager || !_prefs.lazyImages ? "eager" : "lazy";
   const loadPrefs = () => {
     let v = getS("apk_prefs", {});
     if (!v || typeof v !== "object") v = {};
@@ -953,7 +954,7 @@
     return /* @__PURE__ */ React.createElement("svg", { xmlns: "http://www.w3.org/2000/svg", className, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round" }, p[name] || null);
   };
   const Stars = ({ r = 0, s = "w-3 h-3" }) => /* @__PURE__ */ React.createElement("div", { className: "flex gap-0.5 text-amber-400" }, [1, 2, 3, 4, 5].map((i) => /* @__PURE__ */ React.createElement(Icon, { key: i, name: "star", className: `${s} ${i <= Math.round(r) ? "fill-current" : "opacity-30"}` })));
-  const SmartImg = ({ src, alt = "", className = "", eager, onClick }) => /* @__PURE__ */ React.createElement("img", { src: src || "", alt, className: className || "", loading: eager ? "eager" : "lazy", onClick });
+  const SmartImg = ({ src, alt = "", className = "", eager, onClick }) => /* @__PURE__ */ React.createElement("img", { src: src || "", alt, className: className || "", loading: imgLoading(eager), onClick });
   const AppCard = ({ app, onClick, small }) => {
     if (!app) return null;
     const img = app.artworkUrl100 || app.artworkUrl60;
@@ -1027,33 +1028,35 @@
     const icon = icons[k] || icons.chip_all;
     return React.createElement("svg", { viewBox: icon.view, width: "20", height: "20", fill: "#A8C7FA", "aria-hidden": "true" }, icon.d.map((d, i) => React.createElement("path", { d, key: i })));
   };
+const DL_SESSION_START = Date.now();
+let _dlBatchStart = 0;
+const computeDlBtnState = () => {
+  const recs = listAllDownloads().filter((r) => (r.startMs || 0) >= DL_SESSION_START);
+  if (!recs.length) { _dlBatchStart = 0; return { mode: "hidden", dot: false }; }
+  const act = recs.filter((r) => { const p = computeDlProgress(r); return p.active && p.phase !== "done"; });
+  if (act.length) {
+    if (!_dlBatchStart) _dlBatchStart = Math.min.apply(null, act.map((r) => r.startMs || Date.now()));
+    const fin = (r) => (r.runMs || r.startMs || 0) + (r.dlMs || 9 * 60 * 1e3) + (r.postSpinMs || DL_SPIN_MS);
+    const dot = recs.some((r) => !act.includes(r) && computeDlProgress(r).phase === "done" && fin(r) >= _dlBatchStart);
+    return { mode: "installing", dot };
+  }
+  _dlBatchStart = 0;
+  return { mode: "done", dot: false };
+};
 const DownloadBtn = ({ nav }) => {
-  const [state, setState] = useState("idle");
-  const seenDone = useRef(false);
+  const [info, setInfo] = useState(() => { try { return computeDlBtnState(); } catch (e) { return { mode: "hidden", dot: false }; } });
   useEffect(() => {
     const check = () => {
-      try {
-        const all = listAllDownloads();
-        const active = all.some((r) => {
-          const p = computeDlProgress(r);
-          return p.active && p.phase !== "done";
-        });
-        if (active) {
-          setState("installing");
-          seenDone.current = false;
-        } else if (seenDone.current) {
-          setState("done");
-        } else {
-          setState("idle");
-        }
-      } catch (e) { setState("idle"); }
+      let n;
+      try { n = computeDlBtnState(); } catch (e) { n = { mode: "hidden", dot: false }; }
+      setInfo((o) => (o.mode === n.mode && o.dot === n.dot ? o : n));
     };
     check();
     const t = setInterval(check, 800);
-    const onDone = () => { seenDone.current = true; setState("done"); };
-    window.addEventListener("apk-dl-done", onDone);
-    return () => { clearInterval(t); window.removeEventListener("apk-dl-done", onDone); };
+    return () => clearInterval(t);
   }, []);
+  if (info.mode === "hidden") return null;
+  const state = info.mode;
   const icon = state === "installing" ? (
     React.createElement("svg", { xmlns: "http://www.w3.org/2000/svg", width: "30", height: "30", viewBox: "0 0 24 24" },
       React.createElement("defs", null,
@@ -1069,15 +1072,18 @@ const DownloadBtn = ({ nav }) => {
       React.createElement("rect", { width: "24", height: "24", fill: "currentColor", mask: "url(#dlmask)" })
     )
   ) : state === "done" ? (
-    React.createElement("svg", { xmlns: "http://www.w3.org/2000/svg", width: "30", height: "30", viewBox: "0 0 24 24" },
-      React.createElement("path", { fill: "#00A173", d: "M21.9,12L23.3,9.7C23.5,9.5 23.5,9.2 23.5,8.9C23.4,8.7 23.2,8.4 23,8.3L20.6,7.1L20.7,4.4C20.7,4.1 20.6,3.8 20.4,3.6C20.2,3.4 19.9,3.3 19.6,3.3L16.9,3.4L15.7,1C15.6,0.8 15.3,0.6 15.1,0.5C14.8,0.5 14.5,0.5 14.3,0.7L12,2.1L9.7,0.7C9.5,0.5 9.2,0.5 8.9,0.5C8.7,0.6 8.4,0.8 8.3,1L7.1,3.4L4.4,3.3C4.1,3.3 3.8,3.4 3.6,3.6C3.4,3.8 3.3,4.1 3.3,4.4L3.4,7.1L1,8.3C0.8,8.4 0.6,8.7 0.5,8.9C0.5,9.2 0.5,9.5 0.7,9.7L2.1,12L0.7,14.3C0.5,14.5 0.5,14.8 0.5,15.1C0.6,15.3 0.8,15.6 1,15.7L3.4,16.9L3.3,19.6C3.3,19.9 3.4,20.2 3.6,20.4C3.8,20.6 4.1,20.7 4.4,20.7L7.1,20.6L8.3,23C8.4,23.2 8.7,23.4 8.9,23.5C9.2,23.5 9.5,23.5 9.7,23.3L12,21.9L14.3,23.3C14.4,23.4 14.6,23.5 14.8,23.5C14.9,23.5 15,23.5 15.1,23.5C15.3,23.4 15.6,23.2 15.7,23L16.9,20.6L19.6,20.7C19.9,20.7 20.2,20.6 20.4,20.4C20.6,20.2 20.7,19.9 20.7,19.6L20.6,16.9L23,15.7C23.2,15.6 23.4,15.3 23.5,15.1C23.5,14.8 23.5,14.5 23.3,14.3L21.9,12ZM17.2,9.7L11.2,15.7C11,15.9 10.8,16 10.5,16C10.2,16 10,15.9 9.8,15.7L6.8,12.7C6.4,12.3 6.4,11.7 6.8,11.3C7.2,10.9 7.8,10.9 8.2,11.3L10.5,13.6L15.8,8.3C16.2,7.9 16.8,7.9 17.2,8.3C17.6,8.7 17.6,9.3 17.2,9.7Z" })
+    React.createElement("svg", { xmlns: "http://www.w3.org/2000/svg", width: "42", height: "42", viewBox: "0 0 24 24" },
+      React.createElement("defs", null, React.createElement("clipPath", { id: "dlclip0" }, React.createElement("path", { d: "M0,0h24v24h-24z" }))),
+      React.createElement("g", { clipPath: "url(#dlclip0)" },
+        React.createElement("path", { fill: "#00A173", d: "M21.9,12L23.3,9.7C23.5,9.5 23.5,9.2 23.5,8.9C23.4,8.7 23.2,8.4 23,8.3L20.6,7.1L20.7,4.4C20.7,4.1 20.6,3.8 20.4,3.6C20.2,3.4 19.9,3.3 19.6,3.3L16.9,3.4L15.7,1C15.6,0.8 15.3,0.6 15.1,0.5C14.8,0.5 14.5,0.5 14.3,0.7L12,2.1L9.7,0.7C9.5,0.5 9.2,0.5 8.9,0.5C8.7,0.6 8.4,0.8 8.3,1L7.1,3.4L4.4,3.3C4.1,3.3 3.8,3.4 3.6,3.6C3.4,3.8 3.3,4.1 3.3,4.4L3.4,7.1L1,8.3C0.8,8.4 0.6,8.7 0.5,8.9C0.5,9.2 0.5,9.5 0.7,9.7L2.1,12L0.7,14.3C0.5,14.5 0.5,14.8 0.5,15.1C0.6,15.3 0.8,15.6 1,15.7L3.4,16.9L3.3,19.6C3.3,19.9 3.4,20.2 3.6,20.4C3.8,20.6 4.1,20.7 4.4,20.7L7.1,20.6L8.3,23C8.4,23.2 8.7,23.4 8.9,23.5C9.2,23.5 9.5,23.5 9.7,23.3L12,21.9L14.3,23.3C14.4,23.4 14.6,23.5 14.8,23.5C14.9,23.5 15,23.5 15.1,23.5C15.3,23.4 15.6,23.2 15.7,23L16.9,20.6L19.6,20.7C19.9,20.7 20.2,20.6 20.4,20.4C20.6,20.2 20.7,19.9 20.7,19.6L20.6,16.9L23,15.7C23.2,15.6 23.4,15.3 23.5,15.1C23.5,14.8 23.5,14.5 23.3,14.3L21.9,12ZM17.2,9.7L11.2,15.7C11,15.9 10.8,16 10.5,16C10.2,16 10,15.9 9.8,15.7L6.8,12.7C6.4,12.3 6.4,11.7 6.8,11.3C7.2,10.9 7.8,10.9 8.2,11.3L10.5,13.6L15.8,8.3C16.2,7.9 16.8,7.9 17.2,8.3C17.6,8.7 17.6,9.3 17.2,9.7Z" })
+      )
     )
   ) : (
     React.createElement("svg", { xmlns: "http://www.w3.org/2000/svg", width: "30", height: "30", viewBox: "0 0 24 24", fill: "currentColor" },
       React.createElement("path", { d: "M12,1C5.925,1 1,5.925 1,12s4.925,11 11,11 11,-4.925 11,-11S18.075,1 12,1ZM12,6a1,1 0,0 1,1 1v7.586l2.293,-2.293a1,1 0,1 1,1.414 1.414L12,18.414l-4.707,-4.707a1,1 0,1 1,1.414 -1.414L11,14.586L11,7a1,1 0,0 1,1 -1Z" })
     )
   );
-  return React.createElement("button", { type: "button", className: "nav-chip shrink-0", onClick: () => nav("/downloads"), "aria-label": "Downloads", style: { width: 44, height: 44, marginLeft: 14 } }, icon);
+  return React.createElement("button", { type: "button", className: "nav-chip shrink-0", onClick: () => nav("/downloads"), "aria-label": "Downloads", style: { width: 44, height: 44, marginLeft: 14, position: "relative" } }, icon, info.dot && React.createElement("span", { className: "dl-btn-dot", "aria-hidden": "true" }));
 };
 
 const TopNav = ({ nav, isDetail, onOpenAccount, route, photo }) => {
@@ -1088,9 +1094,9 @@ const TopNav = ({ nav, isDetail, onOpenAccount, route, photo }) => {
   /* @__PURE__ */ React.createElement("button", { type: "button", className: "nav-chip shrink-0", onClick: onOpenAccount, "aria-label": t("account") }, photo ? /* @__PURE__ */ React.createElement("img", { src: photo, alt: "", className: "nav-avatar", style: { width: 36, height: 36 } }) : /* @__PURE__ */ React.createElement(PersonMark, { className: "w-7 h-7" })),
   (route === "/" || route === "" || route === "/games" || (route || "").startsWith("/category/")) && /* @__PURE__ */ React.createElement(React.Fragment, null,
     /* @__PURE__ */ React.createElement(DownloadBtn, { nav }),
-    /* @__PURE__ */ React.createElement("button", { type: "button", className: "nav-chip shrink-0", onClick: () => nav("/songs"), "aria-label": "Music", style: { width: 44, height: 44, marginLeft: 14 } },
+    /* @__PURE__ */ React.createElement("button", { type: "button", className: "nav-chip shrink-0", onClick: () => { try { window.open("https://apkdroid30.blogspot.com", "_blank", "noopener"); } catch (e) { location.href = "https://apkdroid30.blogspot.com"; } }, "aria-label": "APKDroid", style: { width: 44, height: 44, marginLeft: 14 } },
       /* @__PURE__ */ React.createElement("svg", { xmlns: "http://www.w3.org/2000/svg", width: "30", height: "30", viewBox: "0 0 24 24", fill: "currentColor" },
-        /* @__PURE__ */ React.createElement("path", { d: "M16 9h-3v5.5a2.5 2.5 0 11-1-2V7h4v2zm-4-7a10 10 0 100 20 10 10 0 000-20z" })
+        /* @__PURE__ */ React.createElement("circle", { cx: 12, cy: 12, r: 10 }), /* @__PURE__ */ React.createElement("path", { d: "M11 21h-1l1-7H7.5c-.58 0-.57-.32-.38-.66.19-.34.05-.08.07-.12C8.48 10.94 10.42 7.54 13 3h1l-1 7h3.5c.49 0 .56.33.47.51l-.07.15C12.96 17.55 11 21 11 21z", fill: "hsl(var(--bg))", transform: "translate(12 12) scale(.62) translate(-12 -12)" })
       )
     )
   )
@@ -2746,7 +2752,7 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
     if (typeof v === "boolean") return /* @__PURE__ */ React.createElement("span", null, v ? t("dt_yes") : t("dt_no"));
     if (Array.isArray(v)) {
       if (!v.length) return dash;
-      if (v.every(isHttpUrl)) return /* @__PURE__ */ React.createElement("div", { className: "dt-thumbs" }, v.map((u, i) => /* @__PURE__ */ React.createElement("a", { key: i, href: u, target: "_blank", rel: "noopener noreferrer" }, /* @__PURE__ */ React.createElement("img", { className: "shot", src: u, alt: "", loading: "lazy" }))));
+      if (v.every(isHttpUrl)) return /* @__PURE__ */ React.createElement("div", { className: "dt-thumbs" }, v.map((u, i) => /* @__PURE__ */ React.createElement("a", { key: i, href: u, target: "_blank", rel: "noopener noreferrer" }, /* @__PURE__ */ React.createElement("img", { className: "shot", src: u, alt: "", loading: imgLoading() }))));
       return /* @__PURE__ */ React.createElement("div", { className: "dt-chips" }, v.map((x, i) => /* @__PURE__ */ React.createElement("span", { key: i, className: "dt-chip" }, typeof x === "object" ? JSON.stringify(x) : String(x))));
     }
     if (typeof v === "object") return /* @__PURE__ */ React.createElement("div", { className: "dt-long", dir: "ltr", style: { fontFamily: "ui-monospace,Menlo,Consolas,monospace", fontSize: ".8rem" } }, JSON.stringify(v, null, 2));
@@ -2755,7 +2761,7 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
     if (IT_COUNT_KEYS.includes(k) && !isNaN(Number(v))) return /* @__PURE__ */ React.createElement("span", null, Number(v).toLocaleString());
     if (isHttpUrl(v)) {
       const link = /* @__PURE__ */ React.createElement("a", { href: v, target: "_blank", rel: "noopener noreferrer", dir: "ltr" }, v);
-      if (/^artworkUrl/.test(k)) return /* @__PURE__ */ React.createElement("div", { className: "dt-art" }, /* @__PURE__ */ React.createElement("img", { className: "app-icon-img", src: v, alt: "", loading: "lazy" }), link);
+      if (/^artworkUrl/.test(k)) return /* @__PURE__ */ React.createElement("div", { className: "dt-art" }, /* @__PURE__ */ React.createElement("img", { className: "app-icon-img", src: v, alt: "", loading: imgLoading() }), link);
       return link;
     }
     if (IT_LONG_KEYS.includes(k)) return /* @__PURE__ */ React.createElement("div", { className: "dt-long", dir: "auto" }, String(v));
@@ -3388,7 +3394,7 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
         }
       },
       t("req_confirm")
-    )))), shots.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "bg-screenshots" }, shots.slice(0, 12).map((s, i) => /* @__PURE__ */ React.createElement("img", { key: i, src: s, className: "bg-screenshot", alt: "", loading: "lazy", onClick: () => openLb(i) }))), /* @__PURE__ */ React.createElement("div", { className: "bg-detail-section" }, /* @__PURE__ */ React.createElement("h3", null, t("description")), /* @__PURE__ */ React.createElement("p", { className: `bg-description ${exp ? "" : "collapsed"}` }, app.description), app.description && app.description.length > 180 && /* @__PURE__ */ React.createElement("button", { className: "bg-read-more", onClick: () => setExp(!exp) }, exp ? t("less") : t("more"))), /* @__PURE__ */ React.createElement("div", { className: "bg-detail-section" }, /* @__PURE__ */ React.createElement("h3", null, t("ratings_reviews")), /* @__PURE__ */ React.createElement("div", { className: "bg-rating-overview" }, /* @__PURE__ */ React.createElement("div", { className: "bg-rating-bars" }, [5, 4, 3, 2, 1].map((s) => /* @__PURE__ */ React.createElement("div", { key: s, className: "bg-rating-bar-row" }, /* @__PURE__ */ React.createElement("span", { className: "bg-rating-bar-star" }, s), /* @__PURE__ */ React.createElement("div", { className: "bg-rating-bar-track" }, /* @__PURE__ */ React.createElement("div", { className: "bg-rating-bar-fill", style: { width: `${dist[s]}%` } })), /* @__PURE__ */ React.createElement("span", { className: "bg-rating-bar-percent" }, dist[s], "%")))), /* @__PURE__ */ React.createElement("div", { className: "bg-rating-score-big" }, /* @__PURE__ */ React.createElement("div", { className: "bg-rating-score-num" }, rating), /* @__PURE__ */ React.createElement("div", { className: "bg-rating-score-stars" }, starsStr), app.userRatingCount ? /* @__PURE__ */ React.createElement("div", { className: "bg-rating-score-count" }, app.userRatingCount.toLocaleString(), " ", t("ratings_count")) : null))), /* @__PURE__ */ React.createElement("div", { className: "bg-detail-section" }, /* @__PURE__ */ React.createElement("h3", null, t("comments")), revLd ? /* @__PURE__ */ React.createElement("div", { className: "bg-reviews-loading" }, t("loading_reviews")) : !reviews || reviews.length === 0 ? /* @__PURE__ */ React.createElement("div", { className: "bg-reviews-empty" }, t("no_reviews")) : /* @__PURE__ */ React.createElement("div", null, reviews.slice(0, revAll ? reviews.length : 5).map((r, i) => {
+    )))), shots.length > 0 && /* @__PURE__ */ React.createElement("div", { className: "bg-screenshots" }, shots.slice(0, 12).map((s, i) => /* @__PURE__ */ React.createElement("img", { key: i, src: s, className: "bg-screenshot", alt: "", loading: imgLoading(), onClick: () => openLb(i) }))), /* @__PURE__ */ React.createElement("div", { className: "bg-detail-section" }, /* @__PURE__ */ React.createElement("h3", null, t("description")), /* @__PURE__ */ React.createElement("p", { className: `bg-description ${exp ? "" : "collapsed"}` }, app.description), app.description && app.description.length > 180 && /* @__PURE__ */ React.createElement("button", { className: "bg-read-more", onClick: () => setExp(!exp) }, exp ? t("less") : t("more"))), /* @__PURE__ */ React.createElement("div", { className: "bg-detail-section" }, /* @__PURE__ */ React.createElement("h3", null, t("ratings_reviews")), /* @__PURE__ */ React.createElement("div", { className: "bg-rating-overview" }, /* @__PURE__ */ React.createElement("div", { className: "bg-rating-bars" }, [5, 4, 3, 2, 1].map((s) => /* @__PURE__ */ React.createElement("div", { key: s, className: "bg-rating-bar-row" }, /* @__PURE__ */ React.createElement("span", { className: "bg-rating-bar-star" }, s), /* @__PURE__ */ React.createElement("div", { className: "bg-rating-bar-track" }, /* @__PURE__ */ React.createElement("div", { className: "bg-rating-bar-fill", style: { width: `${dist[s]}%` } })), /* @__PURE__ */ React.createElement("span", { className: "bg-rating-bar-percent" }, dist[s], "%")))), /* @__PURE__ */ React.createElement("div", { className: "bg-rating-score-big" }, /* @__PURE__ */ React.createElement("div", { className: "bg-rating-score-num" }, rating), /* @__PURE__ */ React.createElement("div", { className: "bg-rating-score-stars" }, starsStr), app.userRatingCount ? /* @__PURE__ */ React.createElement("div", { className: "bg-rating-score-count" }, app.userRatingCount.toLocaleString(), " ", t("ratings_count")) : null))), /* @__PURE__ */ React.createElement("div", { className: "bg-detail-section" }, /* @__PURE__ */ React.createElement("h3", null, t("comments")), revLd ? /* @__PURE__ */ React.createElement("div", { className: "bg-reviews-loading" }, t("loading_reviews")) : !reviews || reviews.length === 0 ? /* @__PURE__ */ React.createElement("div", { className: "bg-reviews-empty" }, t("no_reviews")) : /* @__PURE__ */ React.createElement("div", null, reviews.slice(0, revAll ? reviews.length : 5).map((r, i) => {
       const rr = Math.max(0, Math.min(5, Number(r.rating) || 0));
       const st = Array.from({ length: 5 }, (_, i2) => i2 < rr ? "\u2605" : "\u2606").join("");
       const initial = (r.author || "A").trim().charAt(0).toUpperCase();
@@ -4083,6 +4089,7 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
       !style2 ? h("div", { key: "acc", className: "set-block" }, h("span", { className: "set-row-t" }, L("لون التمييز", "Accent color")), h("span", { className: "set-row-d" }, L("يغيّر لون الأزرار والمؤشرات في الستايل الأخضر", "Changes buttons and highlights in the green style")), h("div", { className: "set-swatches" }, swatch("green", "#00E676"), swatch("blue", "#2979FF"), swatch("purple", "#8E5CF7"), swatch("pink", "#EC407A"), swatch("orange", "#F57C00"), swatch("red", "#E53935"), swatch("teal", "#00ACC1"))) : null,
       chips("font", L("حجم الخط", "Text size"), L("يكبّر أو يصغّر كل نصوص التطبيق", "Scales all text in the app"), prefs.fontScale || 100, [{ v: 87, l: L("صغير", "Small") }, { v: 100, l: L("عادي", "Default") }, { v: 112, l: L("كبير", "Large") }, { v: 125, l: L("كبير جداً", "Extra large") }], (v) => setPref("fontScale", Number(v))),
       sw("motion", L("تقليل الحركات", "Reduce motion"), L("يوقف الانتقالات والتحريكات لأداء أسرع", "Turns off transitions and animations for speed"), !!prefs.reduceMotion, (v) => setPref("reduceMotion", v)),
+      sw("lazy", L("تحميل الصور الكسول (Lazy)", "Lazy image loading"), L("لا تُحمَّل الصور إلا عند اقترابها من الشاشة: يوفر الإنترنت ويسرّع الفتح", "Images load only when near the screen: saves data and opens faster"), !!prefs.lazyImages, (v) => setPref("lazyImages", v)),
       sw("navlabels", L("إخفاء أسماء الشريط السفلي", "Hide bottom bar labels"), L("إظهار الأيقونات فقط", "Show icons only"), !!prefs.hideNavLabels, (v) => setPref("hideNavLabels", v)),
       sw("haptics", L("اهتزاز عند اللمس", "Haptic feedback"), L("اهتزاز خفيف عند الضغط على الأزرار", "Light vibration on taps"), !!prefs.haptics, (v) => { setPref("haptics", v); if (v && navigator.vibrate) try { navigator.vibrate(12); } catch (e) {} })
     ].filter(Boolean);
@@ -5236,7 +5243,7 @@ const NetOffline = ({ onRetry }) => /* @__PURE__ */ React.createElement("div", {
               E("img", { className: "peek-ico", src: app.artworkUrl512 || app.artworkUrl100, alt: "" }),
               E("div", { className: "peek-title" }, E("h3", null, app.trackName), E("p", null, app.artistName))
             ),
-            shots.length > 0 && E("div", { className: "peek-shots" }, shots.slice(0, 8).map((s, i) => E("img", { key: i, src: s, alt: "", loading: "lazy" }))),
+            shots.length > 0 && E("div", { className: "peek-shots" }, shots.slice(0, 8).map((s, i) => E("img", { key: i, src: s, alt: "", loading: imgLoading() }))),
             E("div", { className: "peek-info" },
               E("div", null, E("b", null, rating ? rating.toFixed(1) + " ★" : "—"), E("span", null, cnt ? fmtCount(cnt) + " " + L.ratings : L.ratings)),
               E("div", null, E("b", null, app.contentAdvisoryRating || app.trackContentRating || "4+"), E("span", null, L.age)),
